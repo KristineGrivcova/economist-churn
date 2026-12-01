@@ -36,3 +36,59 @@ Entries are added with `/log-decision`. Newest at the bottom.
 - **Why:** Per-subscriber embeddings exceed the coarse-section privacy rule, and any gain on synthetic data would only reflect what the generator planted.
 - **Trade-offs / risks:** (From discussion: no empirical result for constraint 4.)
 - **Revisit if:** Not stated.
+
+## Plan mix — 2026-12-01 15:30
+- **Decision:** 70% monthly / 30% annual plans.
+- **Alternatives considered:** Monthly only; 50/50.
+- **Why:** Realistic for a premium publisher, and gives annual renewals as a distinct, high-stakes segment.
+- **Trade-offs / risks:** (From discussion: plan becomes a strong feature, so results need reporting by segment; ~500 annual renewals due per snapshot.)
+- **Revisit if:** Not stated.
+
+## Target monthly churn — 2026-12-01 15:30
+- **Decision:** Target ~3% monthly churn across the base.
+- **Alternatives considered:** ~4–5% (Medill SEI, S64); ~6% (high end of benchmarks).
+- **Why:** Closer to top-tier publishers (S65).
+- **Trade-offs / risks:** Fewer positives and wider CIs. (From discussion: about 1,100 positives across the two training snapshots.)
+- **Revisit if:** Not stated.
+
+## Signal strength — 2026-12-01 15:30
+- **Decision:** Moderate signal: target model ROC-AUC ~0.70–0.78, no single input above ~0.70.
+- **Alternatives considered:** Weak (ROC-AUC ~0.62–0.68); strong (~0.80–0.88).
+- **Why:** Leaves room to beat the baseline without looking like planted rules.
+- **Trade-offs / risks:** (From discussion: the targets are AI judgement, not sourced.)
+- **Revisit if:** Not stated.
+
+## Retention offer effect and assignment — 2026-12-01 15:30
+- **Decision:** Modest constant true effect (~20% relative reduction in lapse probability), assigned mostly to at-risk subscribers via a noisy observed risk proxy. True effect saved only to the ground-truth file.
+- **Alternatives considered:** Heterogeneous effect; zero true effect.
+- **Why:** Gives a clear confounding demo and is simplest to build and explain.
+- **Trade-offs / risks:** (From discussion: no heterogeneous effect, so the uplift story stays conceptual in the README.)
+- **Revisit if:** Not stated.
+
+## Coarse sections — 2026-12-01 15:30
+- **Decision:** Map the 42 News Category labels to ~7 coarse sections; fold identity and religion categories (QUEER VOICES, BLACK VOICES, LATINO VOICES, RELIGION) into a broad Society section.
+- **Alternatives considered:** Drop those categories from the catalogue; Economist-style sections.
+- **Why:** Keeps the full catalogue.
+- **Trade-offs / risks:** Residual proxy risk: a high Society share could partly proxy for special-category data; the README names it. (From discussion: the generator plants no link between Society share and churn.)
+- **Revisit if:** Not stated.
+
+## Engagement storage — 2026-12-01 15:30
+- **Decision:** Daily totals table for features, plus an article-level reads table (subscriber, date, article_id) with headlines re-stamped to dates in the window.
+- **Alternatives considered:** Daily section counts only; reads table only.
+- **Why:** Keeps real content linked while features stay at coarse section level.
+- **Trade-offs / risks:** (From discussion: ~2–3M rows; the reads table is finer than section level and must never feed model features directly.)
+- **Revisit if:** Not stated.
+
+## New subscribers during the window — 2026-12-01 15:30
+- **Decision:** Steady monthly inflow of new subscribers, roughly replacing churners.
+- **Alternatives considered:** Closed cohort; inflow with a seasonal promo peak.
+- **Why:** Keeps the base near 20k with a realistic tenure mix and promo-end events inside the window.
+- **Trade-offs / risks:** (From discussion: short-history rows need handling in Phase 2.)
+- **Revisit if:** Not stated.
+
+## Notice period — 2026-12-01 15:30
+- **Decision:** A cancellation request switches off renewal; access continues to term end, and that rest-of-term is the notice period.
+- **Alternatives considered:** Fixed 30-day notice; no explicit cancellation requests.
+- **Why:** Matches how digital subscriptions work, and the request date lets Phase 2 apply the exclusion.
+- **Trade-offs / risks:** Not stated.
+- **Revisit if:** Not stated.
