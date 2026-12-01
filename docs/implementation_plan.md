@@ -39,7 +39,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | # | Phase | Budget | Checkpoint | Tasks done | Status |
 |---|---|---|---|---|---|
 | 0 | Pre-work (outside the box) | — | — | 3 / 3 | ✅ **PHASE COMPLETE** |
-| 1 | Synthetic dataset + content layer | 0:50 | 0:50 | 12 / 12 | 🟡 **IN PROGRESS** |
+| 1 | Synthetic dataset + content layer | 0:50 | 0:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:07) |
 | 2 | Snapshots, labels, features, leakage test | 1:00 | 1:50 | 0 / 11 | ⬜ NOT STARTED |
 | 3 | EDA + engaged-subscriber definition | 0:35 | 2:25 | 0 / 3 | ⬜ NOT STARTED |
 | 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 0 / 9 | ⬜ NOT STARTED |
@@ -49,7 +49,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | — | Buffer | 1:00 | 5:30 | — | — |
 | W | Write-up (outside the box) | — | — | 0 / 4 | ⬜ NOT STARTED |
 
-**Clock used:** 0:00 / 6:00
+**Clock used:** 2:07 / 6:00. Phase 1 ran 1:17 over budget. 3:53 remains; Phases 2–7 need 3:40 as planned, so **0:13 spare** (was 1:00 buffer). See the cut order.
 
 **How each phase runs:**
 1. `/start-phase` asks the phase's decisions.
@@ -75,7 +75,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 ---
 
-## 🟡 Phase 1: Synthetic dataset (0:50) · checkpoint at 0:50 · IN PROGRESS
+## ✅ Phase 1: Synthetic dataset (0:50) · checkpoint at 0:50 · PHASE COMPLETE
 **Decisions to ask**
 - ✅ monthly/annual plan mix
 - ✅ target monthly churn and engagement calibration
@@ -108,7 +108,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 **If behind:** use the synthetic catalogue only for now. Wire up the real headlines in the buffer.
 
-> **Phase complete:** ⬜ clock ___ · commit ___
+> **Phase complete:** ✅ clock 2:07 (15:17–17:24, budget 0:50) · commit `d53f2ff`
 
 ---
 
