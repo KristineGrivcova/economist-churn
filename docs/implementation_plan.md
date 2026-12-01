@@ -39,7 +39,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | # | Phase | Budget | Checkpoint | Tasks done | Status |
 |---|---|---|---|---|---|
 | 0 | Pre-work (outside the box) | — | — | 3 / 3 | ✅ **PHASE COMPLETE** |
-| 1 | Synthetic dataset + content layer | 0:50 | 0:50 | 0 / 12 | ⬜ NOT STARTED |
+| 1 | Synthetic dataset + content layer | 0:50 | 0:50 | 4 / 12 | 🟡 **IN PROGRESS** |
 | 2 | Snapshots, labels, features, leakage test | 1:00 | 1:50 | 0 / 11 | ⬜ NOT STARTED |
 | 3 | EDA + engaged-subscriber definition | 0:35 | 2:25 | 0 / 3 | ⬜ NOT STARTED |
 | 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 0 / 9 | ⬜ NOT STARTED |
@@ -75,27 +75,29 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 ---
 
-## ⬜ Phase 1: Synthetic dataset (0:50) · checkpoint at 0:50 · NOT STARTED
+## 🟡 Phase 1: Synthetic dataset (0:50) · checkpoint at 0:50 · IN PROGRESS
 **Decisions to ask**
-- ⬜ monthly/annual plan mix
-- ⬜ target monthly churn and engagement calibration
-- ⬜ noise level / effect sizes
-- ⬜ the 42-category → ~8 coarse section mapping
-- ⬜ how headlines are re-dated into the window
+- ✅ monthly/annual plan mix
+- ✅ target monthly churn and engagement calibration
+- ✅ noise level / effect sizes
+- ✅ the 42-category → ~8 coarse section mapping
+- ✅ how headlines are re-dated into the window
 
-**Tasks (0 / 12)**
-1. ⬜ `content.py: CATEGORY_TO_SECTION`: coarse sections. Political and religious categories are folded into broad sections.
-2. ⬜ `content.py: load_news_catalogue(path)`: keeps headline, category and date; drops authors, link and short_description; adds section.
-3. ⬜ `content.py: synthetic_catalogue(n, rng)` + `get_catalogue(path, rng)`: real catalogue if the file is present, otherwise the fallback; logs which one is used.
-4. ⬜ `generate.py: make_subscribers(n, rng)`: plan, price, start date, channel, discount/promo end, auto-renew, country, age band, propensities.
-5. ⬜ `generate.py: latent_risk(subs, day)`: one noisy equation for all built-in effects, including the price rise (~May).
-6. ⬜ `generate.py: simulate_engagement(subs, catalogue, rng)`: active days, section articles, device, newsletter, podcast; noisy decline before lapse.
-7. ⬜ `generate.py: simulate_terms(subs, rng)`: terms, renewals, cancellation requests (notice period), auto-renew toggles.
-8. ⬜ `generate.py: assign_retention_offers(...)`: offers go non-randomly to subscribers who look at risk. The true effect goes to `ground_truth.parquet`.
+> Agreed (logged 15:30): 70/30 monthly/annual · ~3% monthly churn · moderate signal (model ROC-AUC ~0.70–0.78, no single input > ~0.70) · offer cuts lapse ~20% (relative), assigned via noisy risk proxy · 7 coarse sections, identity/religion folded into Society · daily totals + article-level reads table · steady inflow of new subscribers · cancellation request = notice period until term end.
+
+**Tasks (4 / 12)**
+1. ✅ `content.py: CATEGORY_TO_SECTION`: 42 categories → 7 coarse sections; identity and religion categories folded into `society`; unknown categories raise an error.
+2. ✅ `content.py: load_news_catalogue(path)`: keeps headline, category and date; drops authors, link and short_description; adds section.
+3. ✅ `content.py: synthetic_catalogue(n, rng)` + `get_catalogue(path, rng)`: real catalogue if the file is present, otherwise the fallback; logs which one is used.
+4. ✅ `generate.py: make_subscribers(...)`: ~20k initial base + steady monthly inflow; 70/30 plan mix; price, start date, channel, discount/promo end, auto-renew, country, age band; latent propensities kept in `latent_*` columns (ground truth only).
+5. 🟡 `generate.py: latent_risk(...)` + monthly latent engagement paths: one noisy equation for all built-in effects, including the price rise (~May); engagement decline comes from the latent path, never from the future outcome. *(Written; intercepts are calibrated to ~3% churn in step 3.)*
+6. ⬜ `generate.py: simulate_engagement(subs, catalogue, rng)`: daily totals table (active days, section articles, device, newsletter, podcast) + article-level reads table with headlines re-stamped into the window.
+7. ⬜ `generate.py: simulate_terms(subs, rng)`: terms, renewals, cancellation requests (notice period runs to term end), auto-renew toggles; calibrated to ~3% monthly churn.
+8. ⬜ `generate.py: assign_retention_offers(...)`: offers go to subscribers who look at risk via a noisy observed proxy; ~20% relative cut in lapse probability; true effect only in `ground_truth.parquet`.
 9. ⬜ `generate.py: main()` (`--seed --news --out`); `make data` works.
 10. ⬜ `docs/data_dictionary.md`: every column, synthetic vs real, calibration source.
 11. ⬜ `tests/test_generate.py`: same seed gives the same output, churn in the target range, no PII columns, fallback path works.
-12. ⬜ Sanity check: single-feature AUC against lapse. If any is > 0.8, add noise.
+12. ⬜ Sanity check: single-feature AUC against lapse. If any is above ~0.70 (agreed signal strength), add noise.
 
 **Checkpoint 1 exit criteria**
 - ⬜ `make data` runs from a clean state, with and without the Kaggle file
