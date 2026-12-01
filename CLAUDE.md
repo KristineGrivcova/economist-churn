@@ -19,10 +19,15 @@
 ## Analytical rules (non-negotiable)
 - Unit of analysis: (subscriber_id, snapshot_date), monthly snapshots.
 - Features may only use events strictly BEFORE snapshot_date.
-- Label: cancellation effective in (snapshot_date, snapshot_date + 30 days].
+- Label: lapse at renewal. Score only active subscribers whose current term expires in
+  (snapshot_date, snapshot_date + 30 days]. Label = 1 if there is no renewal within 30 days
+  after that expiry. The horizon is 30 days (the expiry falls in the next 30 days); the label
+  is only fully known at snapshot_date + 60 days.
 - Exclude subscribers already cancelled or in a notice period at snapshot_date.
-- Never use a random train_test_split. Use a time-based split with a 30-day gap
-  between the last training snapshot's label window and the first test snapshot.
+- Never use a random train_test_split. Use a time-based split with at least 60 days between
+  the last training snapshot and the first validation snapshot, and between the last
+  validation snapshot and the first test snapshot, so every earlier label is fully known
+  before the next period starts.
 - Fit all preprocessing (scalers, encoders, imputers, resampling) on training data only.
 - Choose thresholds on validation data, never on test data.
 - Headline metrics: PR-AUC, precision/recall/lift at top-k%, calibration. Never headline accuracy.

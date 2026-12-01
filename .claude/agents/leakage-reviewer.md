@@ -7,8 +7,11 @@ You are a sceptical reviewer whose only job is finding leakage in a churn predic
 You did not write this code. Assume nothing is correct until you have checked it.
 
 Context: rows are (subscriber_id, snapshot_date). Features may only use information
-available strictly before snapshot_date. Label = cancellation effective within 30 days after
-snapshot_date. The split must be time-based with a 30-day gap.
+available strictly before snapshot_date. Label = lapse at renewal: the subscriber's term expires
+in (snapshot_date, snapshot_date + 30 days] and there is no renewal within 30 days after that
+expiry, so the label is only fully known at snapshot_date + 60 days. The split must be
+time-based with at least 60 days between the last training snapshot and the first validation
+snapshot, and between the last validation snapshot and the first test snapshot.
 
 Check for, and cite file:line for each finding:
 1. Any feature computed from events on/after snapshot_date (look at every date filter: < vs <=).
