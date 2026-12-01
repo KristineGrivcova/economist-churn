@@ -78,11 +78,20 @@ Use docs/research/decisions/D6.md and docs/decisions.md as the agreed basis.
 
 ### Phase 2: Snapshots, labels and the leakage test (the most important phase)
 ```
-/start-phase Build src/churn/snapshots.py: monthly snapshots, one row per (subscriber_id,
-snapshot_date) for subscribers active and renewal-due at that date. Label = lapse at renewal
-(no renewal within 30 days of expiry) with expiry in the next 30 days. Exclude subscribers who
-already cancelled before the snapshot. Also tests/test_no_leakage.py asserting every feature uses
-only events strictly before snapshot_date.
+/start-phase Build src/churn/snapshots.py and src/churn/features.py. Monthly snapshots on the 1st
+of Apr..Nov (90-day look-back; label fully known at snapshot_date + 60 days), one row per
+(subscriber_id, snapshot_date) for subscribers active and renewal-due at that date (term expiry in
+(snapshot_date, snapshot_date + 30 days]). Label = lapse at renewal (no renewal within 30 days
+after expiry). Exclude subscribers already cancelled or in a notice period at snapshot_date.
+Features (point-in-time, events strictly before snapshot_date): engagement over 7/28/90-day
+windows (active days, articles, recency, coarse section shares and breadth, newsletter/podcast,
+28-day trend) and contract features (tenure, plan, price, price change at next renewal, days since
+promo end, auto-renew as of snapshot_date, channel, offers received before snapshot_date). The
+ground-truth file is never read. Label kept in a separate column. Also tests/test_snapshots.py
+(expiry window, exclusions, labels on toy data) and tests/test_no_leakage.py (features identical
+after dropping events on/after snapshot_date; unchanged when future events are injected; no
+label or ground-truth columns among features). Use docs/research/decisions/D1-D5.md and
+docs/decisions.md as the agreed basis.
 ```
 **Decisions:** churn definition (D1), unit and windows (D2), renewal-due cohort (D3), exclusions and auto-renew (D4).
 **Review:** leakage-reviewer subagent, plus `make review` (a headless review saved to `docs/reviews/`).
@@ -98,11 +107,18 @@ show 30-day churn for each, with confidence intervals and month-to-month stabili
 
 ### Phase 4: Baselines, model and evaluation
 ```
-/start-phase Time-based split with a 60-day gap between the last training snapshot and the first
-test snapshot (labels take 60 days to mature). Baselines: a recency rule and a logistic regression
-on ~6-8 features. Main model: LightGBM without imbalance flags, early stopping on validation,
-small fixed search. Recalibrate on validation if needed. SageMaker-compatible entrypoint in
-src/train.py. Evaluate every model with the churn-eval skill.
+/start-phase Time-based split in src/churn/split.py with at least 60 days between the last
+training and first validation snapshot, and between the last validation and first test snapshot
+(labels take 60 days to mature); check_gaps() raises if either gap is too short. Candidate split
+on the Apr..Nov snapshots: train Apr-May | gap Jun | val Jul-Aug | gap Sep | test Oct-Nov.
+Baselines in src/churn/model.py: a recency rule and a logistic regression on ~6-8 features, with
+all preprocessing (imputer, scaler, encoder) fit on training data only. Main model: LightGBM
+without imbalance flags, early stopping on validation, small fixed search, fixed seed.
+Recalibrate on validation if needed; choose top-k / threshold on validation only; score test
+once. SageMaker-compatible entrypoint in src/train.py (local paths by default). Evaluate every
+model with the churn-eval skill (src/churn/evaluate.py), including a paired bootstrap against the
+baseline. Also tests/test_split.py and tests/test_evaluate.py. Note: only ~2 training snapshots
+(strict 12-month window), so keep the model small and report CIs prominently.
 ```
 **Decisions:** split months and gap (D5), baselines (D9), model settings (D10–D11), metrics (D12), calibration (D13), top-k / threshold on validation (D14), uncertainty (D15).
 **Review:** `/run-pipeline`, then the stats-reviewer subagent.
