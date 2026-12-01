@@ -79,20 +79,26 @@ Use docs/research/decisions/D6.md and docs/decisions.md as the agreed basis.
 
 ### Phase 2: Snapshots, labels and the leakage test (the most important phase)
 ```
-/start-phase Build src/churn/snapshots.py and src/churn/features.py. Monthly snapshots on the 1st
-of Apr..Nov (90-day look-back; label fully known at snapshot_date + 60 days), one row per
-(subscriber_id, snapshot_date) for subscribers active and renewal-due at that date (term expiry in
-(snapshot_date, snapshot_date + 30 days]). Label = lapse at renewal (no renewal within 30 days
-after expiry). Exclude subscribers already cancelled or in a notice period at snapshot_date.
-Features (point-in-time, events strictly before snapshot_date): engagement over 7/28/90-day
-windows (active days, articles, recency, coarse section shares and breadth, newsletter/podcast,
-28-day trend) and contract features (tenure, plan, price, price change at next renewal, days since
-promo end, auto-renew as of snapshot_date, channel, offers received before snapshot_date). The
-ground-truth file is never read. Label kept in a separate column. Also tests/test_snapshots.py
-(expiry window, exclusions, labels on toy data) and tests/test_no_leakage.py (features identical
-after dropping events on/after snapshot_date; unchanged when future events are injected; no
-label or ground-truth columns among features). Use docs/research/decisions/D1-D5.md and
-docs/decisions.md as the agreed basis.
+/start-phase Build src/churn/snapshots.py and src/churn/features.py (make snapshots writes both).
+Inputs: the observable tables in data/processed/ only (subscribers, terms, events, offers,
+engagement_daily); never data/processed/ground_truth/ and never reads.parquet (finer than
+section level). Monthly snapshots on the 1st of 2025-04..2025-11 (90-day look-back; label
+fully known at snapshot_date + 60 days), one row per (subscriber_id, snapshot_date) for
+subscribers active and renewal-due at that date (term_end in (snapshot_date, snapshot_date +
+30 days]). Label = lapse at renewal: no `renewal` event within 30 days after term_end, derived
+from terms and events. Exclude subscribers already lapsed, or with a cancellation_request
+dated before snapshot_date for the current term (notice period). Features (point-in-time,
+events strictly before snapshot_date): engagement over 7/28/90-day windows from
+engagement_daily (active days, articles, recency, coarse section shares and breadth,
+newsletter/podcast, 28-day trend) and contract features (tenure, plan, price paid, price change
+at next renewal, days since promo end, auto-renew as of snapshot_date from auto_renew_at_start
+plus auto_renew events, channel, offers received before snapshot_date). country and age_band
+are audit-only, not features. Label kept in a separate column. Also tests/test_snapshots.py
+(expiry window, exclusions, labels on toy data) and tests/test_no_leakage.py (features
+identical after dropping events on/after snapshot_date; unchanged when future events are
+injected; no label or ground-truth columns among features). Use
+docs/research/decisions/D1-D5.md, docs/decisions.md and docs/data_dictionary.md as the
+agreed basis.
 ```
 **Decisions:** churn definition (D1), unit and windows (D2), renewal-due cohort (D3), exclusions and auto-renew (D4).
 **Review:** leakage-reviewer subagent, plus `make review` (a headless review saved to `docs/reviews/`).
