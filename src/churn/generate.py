@@ -8,10 +8,13 @@ Convention: columns that start with "latent_" are the generator's hidden truth
 ground_truth.parquet and must never be read by feature code.
 """
 
+import argparse
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
-from churn.content import SECTIONS
+from churn.content import SECTIONS, get_catalogue
 
 # ---------------------------------------------------------------------------
 # Calendar: strict 12-month window
@@ -463,7 +466,7 @@ def simulate_terms(subs, paths, rng):
 
         renewals["p_lapse_no_offer"] = p_no_offer
         renewals["offered"] = offered
-        renewals["offer_date"] = np.where(offered, offer_date, np.datetime64("NaT"))
+        renewals["offer_date"] = np.where(offered, offer_date, np.datetime64("NaT", "ns"))
         renewals["p_lapse"] = p_lapse
         renewals["lapsed"] = lapsed
         rounds.append(renewals)
@@ -583,7 +586,7 @@ def _pick_articles(section_index, catalogue, rng):
     return article_id
 
 
-def simulate_engagement(subs, paths, renewals_truth, catalogue, rng):
+def simulate_engagement(subs, paths, renewals_truth, catalogue, rng, content_rng):
     """Simulate daily engagement and article-level reads while each subscriber has access.
 
     Each day is active with a probability driven by that month's latent engagement, so
@@ -592,7 +595,9 @@ def simulate_engagement(subs, paths, renewals_truth, catalogue, rng):
     newsletter opens and podcast listens depend on the subscriber's latent habits.
 
     Reads are dated on the day they happen, so catalogue headlines are re-stamped into
-    the window; their original publication date is not used.
+    the window; their original publication date is not used. Articles are picked with
+    their own random stream (content_rng), so every other table is identical whichever
+    catalogue is used.
 
     Returns a dict of tables:
       daily                one row per active subscriber-day                  (observable)
@@ -639,7 +644,7 @@ def simulate_engagement(subs, paths, renewals_truth, catalogue, rng):
     preferences = rng.dirichlet(alpha, n)
     read_row = np.repeat(np.arange(k), articles)
     section_index = _pick_sections(preferences, row_sub[read_row], rng)
-    article_id = _pick_articles(section_index, catalogue, rng)
+    article_id = _pick_articles(section_index, catalogue, content_rng)
 
     section_counts = np.bincount(
         read_row * len(SECTIONS) + section_index, minlength=k * len(SECTIONS)
@@ -688,3 +693,101 @@ def monthly_churn(subs, renewals_truth):
         lapsed = active & (ends >= month_start) & (ends < next_start)
         rates[month_start.strftime("%Y-%m")] = lapsed.sum() / active.sum()
     return pd.Series(rates)
+
+
+TRUTH_RENEWAL_COLUMNS = [
+    "subscriber_id", "term_number", "plan", "term_start", "expiry",
+    "engagement_level", "engagement_change", "auto_renew", "promo_just_ended",
+    "price_rise_first_renewal", "tenure_years",
+    "p_lapse_no_offer", "offered", "offer_date", "p_lapse", "lapsed",
+]
+
+
+def generate_tables(seed, news_dir=None, n_initial=N_INITIAL, new_per_month=NEW_PER_MONTH):
+    """Run the whole generator and return its tables, split into observable and truth.
+
+    Observable tables are what a real publisher would hold; feature code may read only
+    these. Ground-truth tables hold latent values and true probabilities, for checks and
+    the Phase 5 confounding demo only.
+
+    Returns (observable, truth, catalogue_source), where observable and truth are dicts
+    of DataFrames.
+    """
+    # Two independent random streams from one seed: one for subscribers and behaviour,
+    # one for content. Subscriber data is then identical with or without the news file.
+    subscriber_seed, content_seed = np.random.SeedSequence(seed).spawn(2)
+    rng = np.random.default_rng(subscriber_seed)
+    content_rng = np.random.default_rng(content_seed)
+
+    catalogue, catalogue_source = get_catalogue(news_dir, content_rng)
+    subs = make_subscribers(rng, n_initial=n_initial, new_per_month=new_per_month)
+    paths = latent_engagement_paths(subs, rng)
+    terms = simulate_terms(subs, paths, rng)
+    engagement = simulate_engagement(
+        subs, paths, terms["renewals_truth"], catalogue, rng, content_rng
+    )
+
+    latent_columns = [c for c in subs.columns if c.startswith("latent_")]
+    observable = {
+        "subscribers": subs.drop(columns=latent_columns),
+        "terms": terms["terms"],
+        "events": terms["events"],
+        "offers": terms["offers"],
+        "engagement_daily": engagement["daily"],
+        "reads": engagement["reads"],
+        "articles": catalogue,
+    }
+
+    engagement_paths = paths.reset_index().melt(
+        id_vars="subscriber_id", var_name="month", value_name="latent_engagement"
+    )
+    truth = {
+        "subscribers_latent": subs[["subscriber_id"] + latent_columns],
+        "renewals": terms["renewals_truth"][TRUTH_RENEWAL_COLUMNS],
+        "engagement_paths": engagement_paths.dropna(),
+        "section_preferences": engagement["section_preferences"],
+    }
+    return observable, truth, catalogue_source
+
+
+def save_tables(observable, truth, out_dir):
+    """Write observable tables to out_dir and ground truth to out_dir/ground_truth."""
+    out_dir = Path(out_dir)
+    truth_dir = out_dir / "ground_truth"
+    truth_dir.mkdir(parents=True, exist_ok=True)
+    for name, table in observable.items():
+        table.to_parquet(out_dir / f"{name}.parquet", index=False)
+    for name, table in truth.items():
+        table.to_parquet(truth_dir / f"{name}.parquet", index=False)
+
+
+def main():
+    """Command-line entry point used by `make data`."""
+    from churn.generator_checks import generator_checks, write_checks_report
+
+    parser = argparse.ArgumentParser(description="Generate the synthetic subscriber dataset.")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--news", default="data/raw/news", help="folder with the news file")
+    parser.add_argument("--out", default="data/processed")
+    parser.add_argument("--checks-out", default="docs/checks/generator_checks.md")
+    args = parser.parse_args()
+
+    observable, truth, catalogue_source = generate_tables(args.seed, args.news)
+    save_tables(observable, truth, args.out)
+    for name, table in observable.items():
+        print(f"  {name}: {len(table):,} rows")
+
+    checks, aucs = generator_checks(observable, truth)
+    write_checks_report(
+        checks, args.checks_out, seed=args.seed, catalogue_source=catalogue_source, aucs=aucs
+    )
+    passed = checks[checks["status"] == "pass"]
+    failed = checks[checks["status"] == "fail"]
+    print(f"Generator checks: {len(passed)} pass, {len(failed)} fail, "
+          f"{len(checks) - len(passed) - len(failed)} informational (report: {args.checks_out})")
+    for _, row in failed.iterrows():
+        print(f"  FAIL {row['check']}: {row['value']} (target {row['target']})")
+
+
+if __name__ == "__main__":
+    main()

@@ -39,7 +39,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | # | Phase | Budget | Checkpoint | Tasks done | Status |
 |---|---|---|---|---|---|
 | 0 | Pre-work (outside the box) | — | — | 3 / 3 | ✅ **PHASE COMPLETE** |
-| 1 | Synthetic dataset + content layer | 0:50 | 0:50 | 8 / 12 | 🟡 **IN PROGRESS** |
+| 1 | Synthetic dataset + content layer | 0:50 | 0:50 | 12 / 12 | 🟡 **IN PROGRESS** |
 | 2 | Snapshots, labels, features, leakage test | 1:00 | 1:50 | 0 / 11 | ⬜ NOT STARTED |
 | 3 | EDA + engaged-subscriber definition | 0:35 | 2:25 | 0 / 3 | ⬜ NOT STARTED |
 | 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 0 / 9 | ⬜ NOT STARTED |
@@ -85,7 +85,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 > Agreed (logged 15:30): 70/30 monthly/annual · ~3% monthly churn · moderate signal (model ROC-AUC ~0.70–0.78, no single input > ~0.70) · offer cuts lapse ~20% (relative), assigned via noisy risk proxy · 7 coarse sections, identity/religion folded into Society · daily totals + article-level reads table · steady inflow of new subscribers · cancellation request = notice period until term end.
 
-**Tasks (8 / 12)**
+**Tasks (12 / 12)**
 1. ✅ `content.py: CATEGORY_TO_SECTION`: 42 categories → 7 coarse sections; identity and religion categories folded into `society`; unknown categories raise an error.
 2. ✅ `content.py: load_news_catalogue(path)`: keeps headline, category and date; drops authors, link and short_description; adds section.
 3. ✅ `content.py: synthetic_catalogue(n, rng)` + `get_catalogue(path, rng)`: real catalogue if the file is present, otherwise the fallback; logs which one is used.
@@ -94,16 +94,17 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 6. ✅ `generate.py: simulate_engagement(subs, catalogue, rng)`: daily totals table (active days, section articles, device, newsletter, podcast) + article-level reads table with headlines re-stamped into the window. *(Result: 2.2M daily rows, 6.6M reads; 9.5 active days per subscriber-month; lapsers 6.4 → 5.5 active days before expiry; active-days AUC 0.67, trend AUC 0.60.)*
 7. ✅ `generate.py: simulate_terms(subs, rng)`: terms, renewals, cancellation requests (notice period runs to term end), auto-renew toggles; calibrated to ~3% monthly churn. *(Result: 3.1% mean after recalibration; May spike from the price rise.)*
 8. ✅ `generate.py: assign_retention_offers(...)`: offers go to subscribers who look at risk via a noisy observed proxy; ~20% relative cut in lapse probability; true effect only in `ground_truth.parquet`. *(Result: 8.8% of renewals offered; naive lapse 6.9% offered vs 4.2% not.)*
-9. ⬜ `generate.py: main()` (`--seed --news --out`); `make data` works.
-10. ⬜ `docs/data_dictionary.md`: every column, synthetic vs real, calibration source.
-11. ⬜ `tests/test_generate.py`: same seed gives the same output, churn in the target range, no PII columns, fallback path works.
-12. ⬜ Sanity check: single-feature AUC against lapse. If any is above ~0.70 (agreed signal strength), add noise.
+9. ✅ `generate.py: main()` (`--seed --news --out --checks-out`); `make data` works. Plus `generator_checks.py`, which writes `docs/checks/generator_checks.md` on every run; separate random streams make subscriber data identical with or without the news file; `make setup` creates the env (venv default, `ENV=conda` option) with pinned requirements. *(Result: 16 pass, 0 fail, 5 informational.)*
+10. ✅ `docs/data_dictionary.md`: every column, synthetic vs real, calibration source.
+11. ✅ `tests/test_generate.py`: same seed gives the same output, churn in the target range, no PII columns, fallback path works, catalogue doesn't change subscriber data. *(12 tests pass in ~5 s.)*
+12. ✅ Sanity check: single-feature AUC against lapse. If any is above ~0.70 (agreed signal strength), add noise. *(Strongest: active days, last 28: 0.672; section shares ≤ 0.53. In the checks report.)*
 
 **Checkpoint 1 exit criteria**
-- ⬜ `make data` runs from a clean state, with and without the Kaggle file
-- ⬜ tests are green
-- ⬜ monthly churn is in the agreed range
-- ⬜ no feature separates churners too cleanly
+- ✅ `make data` runs from a clean state, with and without the Kaggle file
+- ✅ tests are green
+- ✅ monthly churn is in the agreed range
+- ✅ no feature separates churners too cleanly
+- ✅ conda path (`make setup ENV=conda`) verified: 12 tests pass; checks report identical to the venv run
 
 **If behind:** use the synthetic catalogue only for now. Wire up the real headlines in the buffer.
 

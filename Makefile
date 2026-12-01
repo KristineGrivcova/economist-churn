@@ -1,29 +1,55 @@
 # Targets get filled in as the modules are built. `make all` must always run end to end.
-PY = PYTHONPATH=src python3
+# Every target runs inside the project environment, created by `make setup`:
+#   default:  .venv               (make setup;           make all)
+#   conda:    economist-churn env  (make setup ENV=conda; make all ENV=conda)
+ENV ?= venv
 SEED ?= 42
+VENV = .venv
+CONDA_ENV = economist-churn
 
-.PHONY: all data snapshots features train evaluate test check review clean
+ifeq ($(ENV),conda)
+PYTHON = conda run --no-capture-output -n $(CONDA_ENV) python
+SETUP_STAMP = .conda-env.installed
+else
+PYTHON = $(VENV)/bin/python
+SETUP_STAMP = $(VENV)/.installed
+endif
+PY = PYTHONPATH=src $(PYTHON)
 
-all: data snapshots train evaluate
+.PHONY: all setup data snapshots features train evaluate test check review clean
+
+all: setup data snapshots train evaluate
+
+# create the environment and install the pinned requirements (re-runs if they change)
+setup: $(SETUP_STAMP)
+
+$(VENV)/.installed: requirements.txt
+	test -x $(VENV)/bin/python || python3 -m venv $(VENV)
+	$(VENV)/bin/python -m pip install -r requirements.txt
+	touch $@
+
+.conda-env.installed: environment.yml requirements.txt
+	conda env update -n $(CONDA_ENV) -f environment.yml --prune
+	touch $@
 
 # synthetic generator; optional headlines in data/raw/news (see docs/data_sources.md)
-data:
+data: setup
 	$(PY) -m churn.generate --seed $(SEED) --news data/raw/news --out data/processed
 
-snapshots:
+snapshots: setup
 	$(PY) -m churn.snapshots --data data/processed --out data/snapshots
 
-train:
+train: setup
 	$(PY) src/train.py
 
-evaluate:
+evaluate: setup
 	$(PY) -m churn.evaluate
 
-test:
+test: setup
 	$(PY) -m pytest -q
 
-check:
-	ruff check src tests && $(PY) -m pytest -q
+check: setup
+	$(PYTHON) -m ruff check src tests && $(PY) -m pytest -q
 
 # headless leakage review, output committed as evidence
 review:

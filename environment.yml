@@ -1,0 +1,12 @@
+# Conda alternative to the default venv. Packages come from requirements.txt (one list
+# for both setups); conda only provides Python and the OpenMP runtime LightGBM needs.
+#   make setup ENV=conda      then      make all ENV=conda
+name: economist-churn
+channels:
+  - conda-forge
+dependencies:
+  - python=3.14
+  - llvm-openmp
+  - pip
+  - pip:
+      - -r requirements.txt

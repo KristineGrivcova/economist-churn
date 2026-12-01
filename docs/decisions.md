@@ -127,3 +127,24 @@ Entries are added with `/log-decision`. Newest at the bottom.
 - **Why:** Gives a clearer decline before lapse and more headroom under the ~0.70 single-input AUC limit.
 - **Trade-offs / risks:** (From discussion, seed 42: lapsers 6.42 → 5.53 active days before expiry; active-days AUC 0.67, trend AUC 0.60; churn 3.1%. Engagement levels spread out more over the year.)
 - **Revisit if:** Not stated.
+
+## Project environment — 2026-12-01 17:23
+- **Decision:** The pipeline creates its own environment via `make setup`, and every make target, the test hook and all development work run inside it.
+- **Alternatives considered:** Prefer `.venv` when present, else system `python3`; fix the hook only and rely on manual activation; install into the system Python.
+- **Why:** Runs should not depend on the system Python.
+- **Trade-offs / risks:** (From discussion: the hook stops with a clear message if the environment is missing.)
+- **Revisit if:** Not stated.
+
+## Environment tools — 2026-12-01 17:23
+- **Decision:** Support both venv (default, `make setup`) and conda (`make setup ENV=conda`, `environment.yml` installing `requirements.txt` via pip).
+- **Alternatives considered:** venv only; conda only.
+- **Why:** Reviewers can use either, with one shared package list.
+- **Trade-offs / risks:** Two setups to keep working. (From discussion: verified; both pass all tests and produce an identical checks report.)
+- **Revisit if:** Not stated.
+
+## Package versions — 2026-12-01 17:23
+- **Decision:** Pin exact versions of direct dependencies in `requirements.txt` (tested on Python 3.14.4).
+- **Alternatives considered:** Keep unpinned; minimum versions only.
+- **Why:** Seeds alone don't guarantee identical results across library versions.
+- **Trade-offs / risks:** (From discussion: sub-dependencies are not pinned, so installs work across operating systems.)
+- **Revisit if:** Not stated.

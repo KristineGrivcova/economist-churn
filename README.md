@@ -4,17 +4,25 @@
 
 ## TL;DR
 ## How to run
+Everything runs inside a project environment that the Makefile creates, with pinned package
+versions (`requirements.txt`, tested on Python 3.14). No manual activation needed.
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-make all      # generate data → snapshots → train → evaluate
+make all      # creates .venv, installs requirements, then data → snapshots → train → evaluate
 make test
 ```
-**macOS:** LightGBM needs the OpenMP runtime. Without it, `import lightgbm` fails with
-`Library not loaded: @rpath/libomp.dylib`. Install it once with Homebrew before running the pipeline:
+Prefer conda? The same targets work with `ENV=conda` (environment `economist-churn`, from
+`environment.yml`, which installs the same `requirements.txt`):
+```bash
+make all ENV=conda
+```
+**macOS with the default venv:** LightGBM needs the OpenMP runtime. Without it, `import lightgbm`
+fails with `Library not loaded: @rpath/libomp.dylib`. Install it once with Homebrew:
 ```bash
 brew install libomp
 ```
+The news headlines are optional: download the News Category Dataset into `data/raw/news/`
+(see `docs/data_sources.md`). Without it a synthetic catalogue is used, and all subscriber data
+is identical either way.
 ## Dataset
 What it is, how it was generated, size, patterns built in (and why the model recovering them alone isn't convincing). Data dictionary: `docs/data_dictionary.md`.
 ## Churn definition and leakage (constraint 1)

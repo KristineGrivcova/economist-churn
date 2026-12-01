@@ -12,6 +12,7 @@ artifacts/
 __pycache__/
 *.pyc
 .venv/
+.conda-env.installed
 .ipynb_checkpoints/
 .pytest_cache/
 .ruff_cache/
