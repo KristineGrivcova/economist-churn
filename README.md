@@ -10,6 +10,11 @@ pip install -r requirements.txt
 make all      # generate data → snapshots → train → evaluate
 make test
 ```
+**macOS:** LightGBM needs the OpenMP runtime. Without it, `import lightgbm` fails with
+`Library not loaded: @rpath/libomp.dylib`. Install it once with Homebrew before running the pipeline:
+```bash
+brew install libomp
+```
 ## Dataset
 What it is, how it was generated, size, patterns built in (and why the model recovering them alone isn't convincing). Data dictionary: `docs/data_dictionary.md`.
 ## Churn definition and leakage (constraint 1)
