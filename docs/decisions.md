@@ -93,4 +93,16 @@ Entries are added with `/log-decision`. Newest at the bottom.
 - **Trade-offs / risks:** Not stated.
 - **Revisit if:** Not stated.
 
-## Latent engagement drift
+## Latent engagement drift — 2026-12-01 15:44
+- **Decision:** Lasting drops in latent engagement are matched by equal-sized recoveries at the same rate (3% per month each, step size 1.0).
+- **Alternatives considered:** Keep the downward drift (drops only, no recoveries); make drops more likely only for low-engagement or paid-social subscribers.
+- **Why:** Keeps population engagement stable, so the price rise remains the only planted drift.
+- **Trade-offs / risks:** (From discussion: individual subscribers still decline before lapsing; without the fix, average engagement fell by ~0.28 over the year.)
+- **Revisit if:** Not stated.
+
+## Generator checks log — 2026-12-01 16:00
+- **Decision:** Auto-generated report: a `generator_checks()` function computes the generator checks (monthly churn, lapse per plan, offer rate and naive comparison, cancellation timing, no events after a lapse, no latent columns in observable tables), `make data` writes them to `docs/checks/generator_checks.md` (committed as evidence), and tests assert the key ranges.
+- **Alternatives considered:** Hand-written "Calibration results" section in `docs/data_dictionary.md`; tests only, with no written record.
+- **Why:** It never goes stale and gives reviewers committed evidence.
+- **Trade-offs / risks:** (From discussion: about 5 extra minutes, folded into step 5.)
+- **Revisit if:** Not stated.

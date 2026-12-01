@@ -39,7 +39,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | # | Phase | Budget | Checkpoint | Tasks done | Status |
 |---|---|---|---|---|---|
 | 0 | Pre-work (outside the box) | — | — | 3 / 3 | ✅ **PHASE COMPLETE** |
-| 1 | Synthetic dataset + content layer | 0:50 | 0:50 | 4 / 12 | 🟡 **IN PROGRESS** |
+| 1 | Synthetic dataset + content layer | 0:50 | 0:50 | 7 / 12 | 🟡 **IN PROGRESS** |
 | 2 | Snapshots, labels, features, leakage test | 1:00 | 1:50 | 0 / 11 | ⬜ NOT STARTED |
 | 3 | EDA + engaged-subscriber definition | 0:35 | 2:25 | 0 / 3 | ⬜ NOT STARTED |
 | 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 0 / 9 | ⬜ NOT STARTED |
@@ -85,15 +85,15 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 > Agreed (logged 15:30): 70/30 monthly/annual · ~3% monthly churn · moderate signal (model ROC-AUC ~0.70–0.78, no single input > ~0.70) · offer cuts lapse ~20% (relative), assigned via noisy risk proxy · 7 coarse sections, identity/religion folded into Society · daily totals + article-level reads table · steady inflow of new subscribers · cancellation request = notice period until term end.
 
-**Tasks (4 / 12)**
+**Tasks (7 / 12)**
 1. ✅ `content.py: CATEGORY_TO_SECTION`: 42 categories → 7 coarse sections; identity and religion categories folded into `society`; unknown categories raise an error.
 2. ✅ `content.py: load_news_catalogue(path)`: keeps headline, category and date; drops authors, link and short_description; adds section.
 3. ✅ `content.py: synthetic_catalogue(n, rng)` + `get_catalogue(path, rng)`: real catalogue if the file is present, otherwise the fallback; logs which one is used.
 4. ✅ `generate.py: make_subscribers(...)`: ~20k initial base + steady monthly inflow; 70/30 plan mix; price, start date, channel, discount/promo end, auto-renew, country, age band; latent propensities kept in `latent_*` columns (ground truth only).
-5. 🟡 `generate.py: latent_risk(...)` + monthly latent engagement paths: one noisy equation for all built-in effects, including the price rise (~May); engagement decline comes from the latent path, never from the future outcome. *(Written; intercepts are calibrated to ~3% churn in step 3.)*
+5. ✅ `generate.py: latent_risk(...)` + monthly latent engagement paths: one noisy equation for all built-in effects, including the price rise (~May); engagement decline comes from the latent path, never from the future outcome. *(Intercepts calibrated: −3.9 monthly, −2.0 annual.)*
 6. ⬜ `generate.py: simulate_engagement(subs, catalogue, rng)`: daily totals table (active days, section articles, device, newsletter, podcast) + article-level reads table with headlines re-stamped into the window.
-7. ⬜ `generate.py: simulate_terms(subs, rng)`: terms, renewals, cancellation requests (notice period runs to term end), auto-renew toggles; calibrated to ~3% monthly churn.
-8. ⬜ `generate.py: assign_retention_offers(...)`: offers go to subscribers who look at risk via a noisy observed proxy; ~20% relative cut in lapse probability; true effect only in `ground_truth.parquet`.
+7. ✅ `generate.py: simulate_terms(subs, rng)`: terms, renewals, cancellation requests (notice period runs to term end), auto-renew toggles; calibrated to ~3% monthly churn. *(Result: 3.0% mean; May 4.7% from the price rise.)*
+8. ✅ `generate.py: assign_retention_offers(...)`: offers go to subscribers who look at risk via a noisy observed proxy; ~20% relative cut in lapse probability; true effect only in `ground_truth.parquet`. *(Result: 8.1% of renewals offered; naive lapse 7.4% offered vs 4.1% not.)*
 9. ⬜ `generate.py: main()` (`--seed --news --out`); `make data` works.
 10. ⬜ `docs/data_dictionary.md`: every column, synthetic vs real, calibration source.
 11. ⬜ `tests/test_generate.py`: same seed gives the same output, churn in the target range, no PII columns, fallback path works.
