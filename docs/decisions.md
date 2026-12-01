@@ -106,3 +106,24 @@ Entries are added with `/log-decision`. Newest at the bottom.
 - **Why:** It never goes stale and gives reviewers committed evidence.
 - **Trade-offs / risks:** (From discussion: about 5 extra minutes, folded into step 5.)
 - **Revisit if:** Not stated.
+
+## Section reading and lapse — 2026-12-01 17:07
+- **Decision:** No planted link between section preferences and lapse; preferences are drawn independently of risk.
+- **Alternatives considered:** Indirect link via engagement (heavier readers lean towards world_politics/business); small direct effect (e.g. business readers lapse slightly less).
+- **Why:** Only regularity and volume should carry signal, which is honest, privacy-safe and consistent with the content/LLM README note.
+- **Trade-offs / risks:** (From discussion: section-share features should show ~no lift; if they look predictive later, suspect a bug or leakage.)
+- **Revisit if:** Not stated.
+
+## Section mix — 2026-12-01 17:07
+- **Decision:** Economist-like average section preferences (world_politics 35%, business 20%, science_tech 12%, society 10%, culture 10%, lifestyle 8%, sport 5%), varied per subscriber with a Dirichlet draw.
+- **Alternatives considered:** Catalogue frequencies (HuffPost: 38% lifestyle, 4% business); equal mix.
+- **Why:** More plausible for the brief than the HuffPost catalogue mix.
+- **Trade-offs / risks:** The shares are AI judgement, not sourced, and are marked as such in the data dictionary.
+- **Revisit if:** Not stated.
+
+## Engagement signal: level vs change — 2026-12-01 17:07
+- **Decision:** Lasting engagement steps 8% per month each way (supersedes the 3% rate in the 15:44 drift entry; recoveries still match drops), with risk weights level −0.3 and change −1.2. Intercepts recalibrated to −4.0 (monthly) and −2.1 (annual).
+- **Alternatives considered:** Keep current settings (steps 3%, level −0.6, change −0.5); middle ground (steps 6%, level −0.4, change −1.0).
+- **Why:** Gives a clearer decline before lapse and more headroom under the ~0.70 single-input AUC limit.
+- **Trade-offs / risks:** (From discussion, seed 42: lapsers 6.42 → 5.53 active days before expiry; active-days AUC 0.67, trend AUC 0.60; churn 3.1%. Engagement levels spread out more over the year.)
+- **Revisit if:** Not stated.

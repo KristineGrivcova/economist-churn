@@ -11,6 +11,8 @@ ground_truth.parquet and must never be read by feature code.
 import numpy as np
 import pandas as pd
 
+from churn.content import SECTIONS
+
 # ---------------------------------------------------------------------------
 # Calendar: strict 12-month window
 # ---------------------------------------------------------------------------
@@ -55,18 +57,18 @@ PRICE_RISE_EFFECTIVE = pd.Timestamp("2025-05-01")   # applies to renewals on/aft
 CHANNEL_ENGAGEMENT_SHIFT = {"organic": 0.3, "search": 0.0, "paid_social": -0.4, "partner": -0.2}
 ENG_PERSISTENCE = 0.7       # how much of last month's deviation carries over
 ENG_SHOCK_SD = 0.5          # month-to-month noise
-ENG_DROP_PROB = 0.03        # chance per month of a lasting drop in engagement
-ENG_RECOVERY_PROB = 0.03    # chance per month of a lasting rise (keeps the average stable)
+ENG_DROP_PROB = 0.08        # chance per month of a lasting drop in engagement
+ENG_RECOVERY_PROB = 0.08    # chance per month of a lasting rise (keeps the average stable)
 ENG_STEP_SIZE = 1.0         # size of each lasting drop or rise
 
 # ---------------------------------------------------------------------------
 # Latent risk equation: log-odds of lapsing at a renewal (before any offer)
 # ---------------------------------------------------------------------------
 RISK = {
-    "intercept_monthly": -3.9,       # calibrated: ~3% monthly churn across the base
-    "intercept_annual": -2.0,        # calibrated: ~25% lapse at annual renewal
-    "engagement_level": -0.6,        # per unit of latent engagement last month
-    "engagement_change": -0.5,       # last month minus three months earlier
+    "intercept_monthly": -4.0,       # calibrated: ~3% monthly churn across the base
+    "intercept_annual": -2.1,        # calibrated: ~23% lapse at annual renewal
+    "engagement_level": -0.3,        # per unit of latent engagement last month
+    "engagement_change": -1.2,       # last month minus three months earlier (recent decline)
     "auto_renew_off": 1.0,
     "promo_just_ended": 0.9,         # first renewal at full price after a promo
     "price_rise_first_renewal": 0.6, # first renewal at the higher price
@@ -96,6 +98,29 @@ OFFER_INTERCEPT = -3.5
 OFFER_PROXY_NOISE_SD = 1.0          # the business only sees a noisy view of risk
 OFFER_AUTO_RENEW_OFF_WEIGHT = 1.0
 OFFER_DAYS_BEFORE = (7, 21)         # offer sent 7-21 days before expiry
+
+# ---------------------------------------------------------------------------
+# Daily engagement and reads
+# ---------------------------------------------------------------------------
+ACTIVE_INTERCEPT = -1.1     # log-odds of a day being active at average engagement (~8 days/month)
+ACTIVE_SLOPE = 0.8          # more engaged subscribers are active on more days
+ARTICLES_EXTRA_MEAN = 1.5   # articles per active day = 1 + Poisson(this, scaled by engagement)
+ARTICLES_SLOPE = 0.25
+NEWSLETTER_OPEN_PROB = {"user": 0.50, "other": 0.02}   # per active day
+PODCAST_USER_MEAN = 0.7     # podcast listens per active day for podcast users
+PODCAST_OTHER_PROB = 0.01
+# Average section preferences (Economist-like; AI judgement, not sourced). Varied per
+# subscriber with a Dirichlet draw. Preferences are independent of lapse risk.
+SECTION_MIX = {
+    "world_politics": 0.35,
+    "business": 0.20,
+    "science_tech": 0.12,
+    "society": 0.10,
+    "culture": 0.10,
+    "lifestyle": 0.08,
+    "sport": 0.05,
+}
+SECTION_CONCENTRATION = 5.0  # lower = subscribers' mixes differ more from the average
 
 
 def _sigmoid(x):
@@ -521,6 +546,131 @@ def simulate_terms(subs, paths, rng):
     terms = terms.sort_values(["subscriber_id", "term_number"]).reset_index(drop=True)
 
     return {"terms": terms, "events": events, "offers": offers, "renewals_truth": truth}
+
+
+def _access_spans(subs, renewals_truth):
+    """First and last day index (0 = WINDOW_START) on which each subscriber has access.
+
+    Access starts on the later of the start date and WINDOW_START, and ends the day
+    before the expiry of a lapsed term (or on WINDOW_END for everyone still subscribed).
+    """
+    lapse_expiry = renewals_truth.loc[renewals_truth["lapsed"]].set_index("subscriber_id")["expiry"]
+    access_from = subs["start_date"].clip(lower=WINDOW_START)
+    access_to = subs["subscriber_id"].map(lapse_expiry) - pd.Timedelta(days=1)
+    access_to = access_to.fillna(WINDOW_END)
+    first_day = (access_from - WINDOW_START).dt.days.to_numpy()
+    last_day = (access_to - WINDOW_START).dt.days.to_numpy()
+    return first_day, last_day
+
+
+def _pick_sections(preferences, read_subscriber, rng):
+    """Pick a section for each read, using the reader's own section preferences."""
+    cumulative = np.cumsum(preferences, axis=1)
+    u = rng.random(len(read_subscriber))
+    section_index = np.zeros(len(read_subscriber), dtype=int)
+    for j in range(len(SECTIONS) - 1):
+        section_index += u > cumulative[read_subscriber, j]
+    return section_index
+
+
+def _pick_articles(section_index, catalogue, rng):
+    """Pick a random catalogue article from the chosen section for each read."""
+    article_id = np.empty(len(section_index), dtype=np.int64)
+    for j, section in enumerate(SECTIONS):
+        in_section = section_index == j
+        candidates = catalogue.loc[catalogue["section"] == section, "article_id"].to_numpy()
+        article_id[in_section] = candidates[rng.integers(0, len(candidates), in_section.sum())]
+    return article_id
+
+
+def simulate_engagement(subs, paths, renewals_truth, catalogue, rng):
+    """Simulate daily engagement and article-level reads while each subscriber has access.
+
+    Each day is active with a probability driven by that month's latent engagement, so
+    engagement falls when the latent path falls (which also raises lapse risk). It never
+    looks at whether the subscriber lapses. Every active day has at least one article;
+    newsletter opens and podcast listens depend on the subscriber's latent habits.
+
+    Reads are dated on the day they happen, so catalogue headlines are re-stamped into
+    the window; their original publication date is not used.
+
+    Returns a dict of tables:
+      daily                one row per active subscriber-day                  (observable)
+      reads                one row per article read                           (observable)
+      section_preferences  each subscriber's true section mix                 (ground truth)
+    """
+    subs = subs.reset_index(drop=True)
+    ids = subs["subscriber_id"].to_numpy()
+    n = len(subs)
+    days = pd.date_range(WINDOW_START, WINDOW_END, freq="D")
+    day_month = (days.month - 1).to_numpy()
+
+    # One row per subscriber-day with access.
+    first_day, last_day = _access_spans(subs, renewals_truth)
+    lengths = np.clip(last_day - first_day + 1, 0, None)
+    row_sub = np.repeat(np.arange(n), lengths)
+    row_offset = np.arange(lengths.sum()) - np.repeat(np.cumsum(lengths) - lengths, lengths)
+    row_day = first_day[row_sub] + row_offset
+
+    # Which of those days are active.
+    engagement = np.nan_to_num(paths.loc[ids].to_numpy()[row_sub, day_month[row_day]])
+    active = rng.random(len(row_sub)) < _sigmoid(ACTIVE_INTERCEPT + ACTIVE_SLOPE * engagement)
+    row_sub, row_day, engagement = row_sub[active], row_day[active], engagement[active]
+    k = len(row_sub)
+
+    # What happens on an active day.
+    articles = 1 + rng.poisson(ARTICLES_EXTRA_MEAN * np.exp(ARTICLES_SLOPE * engagement))
+    newsletter_user = subs["latent_newsletter_user"].to_numpy()[row_sub]
+    podcast_user = subs["latent_podcast_user"].to_numpy()[row_sub]
+    open_prob = np.where(
+        newsletter_user, NEWSLETTER_OPEN_PROB["user"], NEWSLETTER_OPEN_PROB["other"]
+    )
+    newsletter_opens = (rng.random(k) < open_prob).astype(int)
+    podcast_listens = np.where(
+        podcast_user,
+        rng.poisson(PODCAST_USER_MEAN, k),
+        (rng.random(k) < PODCAST_OTHER_PROB).astype(int),
+    )
+    app_share = rng.beta(2.0, 2.0, n)
+    device = np.where(rng.random(k) < app_share[row_sub], "app", "web")
+
+    # Article-level reads: section from the reader's preferences, then an article.
+    alpha = SECTION_CONCENTRATION * np.array([SECTION_MIX[s] for s in SECTIONS])
+    preferences = rng.dirichlet(alpha, n)
+    read_row = np.repeat(np.arange(k), articles)
+    section_index = _pick_sections(preferences, row_sub[read_row], rng)
+    article_id = _pick_articles(section_index, catalogue, rng)
+
+    section_counts = np.bincount(
+        read_row * len(SECTIONS) + section_index, minlength=k * len(SECTIONS)
+    ).reshape(k, len(SECTIONS))
+
+    daily = pd.DataFrame(
+        {
+            "subscriber_id": ids[row_sub],
+            "date": days[row_day],
+            "articles_total": articles,
+        }
+    )
+    for j, section in enumerate(SECTIONS):
+        daily[f"articles_{section}"] = section_counts[:, j]
+    daily["newsletter_opens"] = newsletter_opens
+    daily["podcast_listens"] = podcast_listens
+    daily["device"] = device
+    daily = daily.sort_values(["subscriber_id", "date"]).reset_index(drop=True)
+
+    reads = pd.DataFrame(
+        {
+            "subscriber_id": ids[row_sub[read_row]],
+            "date": days[row_day[read_row]],
+            "article_id": article_id,
+        }
+    )
+    reads = reads.sort_values(["subscriber_id", "date"]).reset_index(drop=True)
+
+    section_preferences = pd.DataFrame(preferences, columns=[f"latent_pref_{s}" for s in SECTIONS])
+    section_preferences.insert(0, "subscriber_id", ids)
+    return {"daily": daily, "reads": reads, "section_preferences": section_preferences}
 
 
 def monthly_churn(subs, renewals_truth):
