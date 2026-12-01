@@ -92,3 +92,5 @@ Entries are added with `/log-decision`. Newest at the bottom.
 - **Why:** Matches how digital subscriptions work, and the request date lets Phase 2 apply the exclusion.
 - **Trade-offs / risks:** Not stated.
 - **Revisit if:** Not stated.
+
+## Latent engagement drift
