@@ -47,13 +47,14 @@ How I planned and ran this exercise: the AI-assisted workflow, the phases and th
 
 | Phase | Budget | Output | Key decisions | Review |
 |---|---|---|---|---|
-| 1. Dataset | 0:00–1:00 | Synthetic generator + data dictionary | D6 | Sanity checks |
-| 2. Snapshots, labels, leakage test | 1:00–1:45 | `snapshots.py`, `tests/test_no_leakage.py` | D1–D5 | **leakage-reviewer** + `make review` |
-| 3. EDA, engaged-subscriber definition | 1:45–2:30 | EDA notebook, definition | D7, D8 | — |
-| 4. Baselines, model, evaluation | 2:30–4:00 | `train.py` (SageMaker-compatible), metrics | D9–D15 | **stats-reviewer** |
-| 5. Drivers and explanations | 4:00–4:45 | `explain.py`, figures | D16 | — |
-| 6. Content features comparison | 4:45–5:30 | counts vs embeddings result | D17 | — |
-| 7. Reproducibility check | 5:30–6:00 | clean `make all` + tests | — | — |
+| 1. Dataset | 0:00–0:50 | `generate.py`, `content.py` (headlines + synthetic fallback), data dictionary, `tests/test_generate.py` | D6 | Sanity checks |
+| 2. Snapshots, labels, features, leakage test | 0:50–1:50 | `snapshots.py`, `features.py`, `tests/test_snapshots.py`, `tests/test_no_leakage.py` | D1–D5, D8 | **leakage-reviewer** + `make review` |
+| 3. EDA, engaged-subscriber definition | 1:50–2:25 | EDA notebook, definition | D7 | — |
+| 4. Baselines, model, evaluation | 2:25–3:40 | `split.py`, `model.py`, `evaluate.py`, `train.py` (SageMaker-compatible), metrics | D5, D9–D15 | **stats-reviewer** |
+| 5. Drivers and explanations | 3:40–4:15 | `explain.py`, confounding demo, figures | D16 | — |
+| 6. Content features comparison | ✂️ cut | README note instead (logged decision: content/LLM scope) | D17 | — |
+| 7. Reproducibility check | 4:15–4:30 | clean `make all` + tests, with and without the Kaggle file | — | — |
+| Buffer | 4:30–5:30 | spare time, goes to Phase 4 first | — | — |
 
 ### Phase 1: Dataset
 ```
@@ -132,27 +133,33 @@ association, and use the non-randomly assigned retention offer to show confoundi
 ```
 **Decision:** explanation method and wording (D16).
 
-### Phase 6: Content features comparison (first to cut)
-```
-/start-phase Compare section-share features against headline embeddings (all-MiniLM-L6-v2, each
-article embedded once, averaged per subscriber over 90 days, PCA fitted on training rows only).
-Paired bootstrap via churn-eval. Pre-agreed rule: adopt embeddings only if PR-AUC improves by
->= 0.01 with a CI excluding zero, and the privacy review passes.
-```
-**Decision:** content representation (D17). If cut, it becomes a technical note in the README.
+### Phase 6: Content features comparison ✂️ cut
+Cut before starting (logged decision: content/LLM feature scope). Per-subscriber headline
+embeddings go beyond the coarse-section privacy rule, and any gain on synthetic data would only
+reflect what the generator planted. The model uses coarse section shares only. Constraint 4 is
+answered in the README: how embedding/LLM features would be tested on real data (pre-agreed rule:
+adopt only if PR-AUC improves by >= 0.01 with a paired-bootstrap CI excluding zero, and a privacy
+review passes). Evidence: D17.
 
 ### Phase 7: Reproducibility check
 ```
 Delete generated data and artifacts, run make all from scratch, run the full test suite, and
-report any failures without changing the analysis.
+report any failures without changing the analysis. Do this twice: without data/raw/news
+(synthetic catalogue fallback) and with it.
 ```
 
 ---
 
 ## 4. If I fall behind
-- **Never cut:** the leakage test, the baseline, the time-based split, calibration and uncertainty reporting.
-- **At 4:30 with Phase 4 unfinished:** do global SHAP importance only. Phase 6 becomes a written note.
-- **Phase 6 is cut first.** Constraint 4 can be answered as a reasoned plan.
+- **Never cut:** the leakage test, the baseline, the time-based split (both 60-day gaps),
+  calibration, uncertainty reporting and `make all`.
+- **Already cut:** Phase 6 (content comparison) is a README note. That frees the 1:00 buffer.
+- **Checkpoints:** Phase 2 done by 1:50 (leakage test green); Phase 4 done by 3:40. If Phase 4
+  runs late, the buffer goes to Phase 4 before Phase 5.
+- **Cut order if behind:**
+  1. Phase 5 down to global SHAP importance + the confounding demo.
+  2. Phase 3 down to one engaged definition with a CI.
+  3. Drop the logistic baseline (keep the recency rule).
 
 ---
 
