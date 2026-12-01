@@ -1,0 +1,23 @@
+# data and outputs are generated, never committed
+data/*
+!data/.gitkeep
+artifacts/
+
+# secrets
+.env
+*.pem
+.aws/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+
+# local Claude settings (personal, not shared)
+.claude/settings.local.json
+
+# personal helper hook (not part of the submission)
+.claude/hooks/decision-summary.sh

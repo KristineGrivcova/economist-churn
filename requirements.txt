@@ -1,0 +1,10 @@
+numpy
+pandas
+pyarrow
+scikit-learn
+lightgbm
+shap
+matplotlib
+jupyter
+pytest
+ruff

@@ -1,0 +1,142 @@
+# Work plan
+
+How I planned and ran this exercise: the AI-assisted workflow, the phases and their time budgets, the decisions each phase needed, and what I was prepared to cut. The evidence behind each decision is in `docs/research/decisions/` (D1–D23). What I actually decided, and why, is logged in `docs/decisions.md`; where I corrected the AI is logged in `docs/ai_log.md`.
+
+**Time box:** 6 hours of implementation, tracked in `docs/timelog.md`. Planning, research, setup and the write-up are outside the box, as the brief allows.
+
+---
+
+## 1. Workflow and tooling
+
+**Tool:** Claude Code, configured in this repo:
+
+| Component | Purpose |
+|---|---|
+| `CLAUDE.md` | Project rules. I make the analytical decisions, and Claude asks me (multiple choice, with trade-offs) before any non-trivial choice. Also: point-in-time features, time-based splits, preprocessing fitted on training data only, no accuracy headline, drivers described as associations |
+| `/start-phase` | Starts each phase in planning mode. Claude plans, lists the decisions the phase needs and asks me each one. No code until I approve |
+| `/log-decision`, `/log-override` | Record my decisions (`docs/decisions.md`) and the times I redirected the AI (`docs/ai_log.md`) |
+| `/run-pipeline` | Runs `make all` and summarises the key metrics |
+| `leakage-reviewer` subagent | Independent review, with fresh context, of snapshot, label, feature and split code for leakage |
+| `stats-reviewer` subagent | Independent review of metrics, uncertainty, explanations and written claims |
+| `churn-eval` skill | One evaluation procedure for every model (PR-AUC, precision/lift@k, calibration, bootstrap CIs, segment breakdown), so comparisons are like-for-like |
+| Hook (`.claude/hooks/check.sh`) | Runs lint and tests after every Python edit; failures go back to Claude automatically |
+| Permissions (`.claude/settings.json`) | Some commands are allowed freely, some need my approval (commits, pushes, installs) and some are blocked |
+
+**The loop for every phase**
+1. `/clear`, then `/start-phase <goal>`. Claude plans and asks the phase's decisions.
+2. I answer, then record the important choices with `/log-decision`.
+3. Claude implements **one step at a time**. I read each diff; the hook runs tests.
+4. A reviewer subagent checks the riskiest phases. I decide what to act on.
+5. Corrections are logged with `/log-override`.
+6. Commit, and update the time log.
+
+**Why this setup:** the main risks in this task are methodological (leakage, overclaiming, misleading metrics), not volume of code. So the configuration puts its effort into review, guardrails and keeping decisions with me, rather than into autonomous generation.
+
+---
+
+## 2. Before the clock (not counted)
+
+- **Research:** the evidence for each analytical decision, with sources (`docs/research/`).
+- **Dataset licensing:** I considered the public KKBox churn dataset, but its competition rules restrict data use to the competition, forums and academic research/education. So I use **synthetic data calibrated to published news-subscription statistics** (D6).
+- **Repo, environment and config:** set up and checked (commands, subagents, skill and hook all working).
+- **Overall plan:** I prompted Claude in plan mode with the brief's requirements and asked it to propose phases, time budgets and what could be cut, then to ask me the high-level decisions.
+
+---
+
+## 3. Phases (6-hour budget)
+
+| Phase | Budget | Output | Key decisions | Review |
+|---|---|---|---|---|
+| 1. Dataset | 0:00–1:00 | Synthetic generator + data dictionary | D6 | Sanity checks |
+| 2. Snapshots, labels, leakage test | 1:00–1:45 | `snapshots.py`, `tests/test_no_leakage.py` | D1–D5 | **leakage-reviewer** + `make review` |
+| 3. EDA, engaged-subscriber definition | 1:45–2:30 | EDA notebook, definition | D7, D8 | — |
+| 4. Baselines, model, evaluation | 2:30–4:00 | `train.py` (SageMaker-compatible), metrics | D9–D15 | **stats-reviewer** |
+| 5. Drivers and explanations | 4:00–4:45 | `explain.py`, figures | D16 | — |
+| 6. Content features comparison | 4:45–5:30 | counts vs embeddings result | D17 | — |
+| 7. Reproducibility check | 5:30–6:00 | clean `make all` + tests | — | — |
+
+### Phase 1: Dataset
+```
+/start-phase Synthetic data generator in src/churn/generate.py: ~20k subscribers over 12 months,
+calibrated to published news-subscription statistics (monthly churn of a few percent; engagement
+as active days per month). Tables: subscribers (plan, price, start date, acquisition channel,
+discount and promo end, country, age band), daily engagement (articles by section, device,
+newsletter opens, podcast listens), subscription events (renewals, cancellations, auto-renew
+changes) and a historical retention offer. Built in: a mid-period price rise (drift), promo-end
+churn, and a retention offer given non-randomly to at-risk subscribers (confounding). Effects must
+be noisy, so the model can't just recover planted rules. Content: headlines and categories from an
+openly licensed news dataset. Write docs/data_dictionary.md, marking what is synthetic and what
+it's calibrated to.
+```
+**Check:** monthly churn rate, engagement decline before churn, and how cleanly each synthetic feature separates churners from non-churners. If the separation is too clean, add noise.
+
+### Phase 2: Snapshots, labels and the leakage test (the most important phase)
+```
+/start-phase Build src/churn/snapshots.py: monthly snapshots, one row per (subscriber_id,
+snapshot_date) for subscribers active and renewal-due at that date. Label = lapse at renewal
+(no renewal within 30 days of expiry) with expiry in the next 30 days. Exclude subscribers who
+already cancelled before the snapshot. Also tests/test_no_leakage.py asserting every feature uses
+only events strictly before snapshot_date.
+```
+**Decisions:** churn definition (D1), unit and windows (D2), renewal-due cohort (D3), exclusions and auto-renew (D4).
+**Review:** leakage-reviewer subagent, plus `make review` (a headless review saved to `docs/reviews/`).
+
+### Phase 3: EDA and the "engaged subscriber" definition
+```
+/start-phase Engagement EDA in notebooks/01_eda.ipynb using functions from src/churn/features.py.
+Compare stayers vs churners on active days, recency, volume, breadth of sections, newsletter and
+podcast use, and engagement trend. Propose 2-3 candidate definitions of an engaged subscriber and
+show 30-day churn for each, with confidence intervals and month-to-month stability.
+```
+**Decision:** the engaged definition (D7) is a product decision, so I choose it.
+
+### Phase 4: Baselines, model and evaluation
+```
+/start-phase Time-based split with a 60-day gap between the last training snapshot and the first
+test snapshot (labels take 60 days to mature). Baselines: a recency rule and a logistic regression
+on ~6-8 features. Main model: LightGBM without imbalance flags, early stopping on validation,
+small fixed search. Recalibrate on validation if needed. SageMaker-compatible entrypoint in
+src/train.py. Evaluate every model with the churn-eval skill.
+```
+**Decisions:** split months and gap (D5), baselines (D9), model settings (D10–D11), metrics (D12), calibration (D13), top-k / threshold on validation (D14), uncertainty (D15).
+**Review:** `/run-pipeline`, then the stats-reviewer subagent.
+
+### Phase 5: What drives predictions
+```
+/start-phase SHAP for the LightGBM model in src/churn/explain.py: interventional TreeSHAP with a
+training background sample; global importance cross-checked with permutation importance;
+dependence plots for the top 5 features; 3 example subscribers. Word every driver as an
+association, and use the non-randomly assigned retention offer to show confounding.
+```
+**Decision:** explanation method and wording (D16).
+
+### Phase 6: Content features comparison (first to cut)
+```
+/start-phase Compare section-share features against headline embeddings (all-MiniLM-L6-v2, each
+article embedded once, averaged per subscriber over 90 days, PCA fitted on training rows only).
+Paired bootstrap via churn-eval. Pre-agreed rule: adopt embeddings only if PR-AUC improves by
+>= 0.01 with a CI excluding zero, and the privacy review passes.
+```
+**Decision:** content representation (D17). If cut, it becomes a technical note in the README.
+
+### Phase 7: Reproducibility check
+```
+Delete generated data and artifacts, run make all from scratch, run the full test suite, and
+report any failures without changing the analysis.
+```
+
+---
+
+## 4. If I fall behind
+- **Never cut:** the leakage test, the baseline, the time-based split, calibration and uncertainty reporting.
+- **At 4:30 with Phase 4 unfinished:** do global SHAP importance only. Phase 6 becomes a written note.
+- **Phase 6 is cut first.** Constraint 4 can be answered as a reasoned plan.
+
+---
+
+## 5. Write-up (outside the time box)
+- **README:** drafted section by section from `docs/decisions.md`, `docs/ai_log.md` and the metrics. The analytical sections (risk to action, privacy, monitoring, next steps) are written by me.
+- **One-page product summary** (`docs/product_summary.md`): plain language, 3–4 actions, and what we don't know yet.
+- **Overclaim check:** the stats-reviewer subagent reviews the README and summary.
+- **AI usage section:** the configuration above, where it helped, where I overrode it (from `docs/ai_log.md`), and any code I don't fully understand.
+- **Final checks:** fresh clone + `make all` + tests; secret scan; no data files committed.
