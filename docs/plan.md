@@ -57,16 +57,22 @@ How I planned and ran this exercise: the AI-assisted workflow, the phases and th
 
 ### Phase 1: Dataset
 ```
-/start-phase Synthetic data generator in src/churn/generate.py: ~20k subscribers over 12 months,
-calibrated to published news-subscription statistics (monthly churn of a few percent; engagement
-as active days per month). Tables: subscribers (plan, price, start date, acquisition channel,
-discount and promo end, country, age band), daily engagement (articles by section, device,
-newsletter opens, podcast listens), subscription events (renewals, cancellations, auto-renew
-changes) and a historical retention offer. Built in: a mid-period price rise (drift), promo-end
-churn, and a retention offer given non-randomly to at-risk subscribers (confounding). Effects must
-be noisy, so the model can't just recover planted rules. Content: headlines and categories from an
-openly licensed news dataset. Write docs/data_dictionary.md, marking what is synthetic and what
-it's calibrated to.
+/start-phase Synthetic data generator in src/churn/generate.py and content layer in
+src/churn/content.py. ~20k subscribers, strict 12-month window (no warm-up), calibrated to
+published news-subscription statistics (monthly churn of a few percent; engagement as active
+days per month). Tables: subscribers (plan, price, start date, acquisition channel, discount and
+promo end, auto-renew, country, age band), daily engagement (articles by coarse section, device,
+newsletter opens, podcast listens), subscription terms and events (renewals, cancellation
+requests that start a notice period, auto-renew changes) and a historical retention offer.
+Built in, via one noisy latent-risk equation: promo-end churn, auto-renew, channel,
+newsletter/podcast use, a price rise affecting renewals from about May (late in the training
+window), and a retention offer given non-randomly to at-risk subscribers, with its true effect
+saved to a separate ground-truth file that features never read. Effects must be noisy, so the
+model can't just recover planted rules. Content: News Category Dataset (CC BY 4.0) from
+data/raw/news if present, else a synthetic catalogue; map categories to ~8 coarse sections;
+drop authors, link, short_description. CLI: --seed --news --out (make data).
+Also docs/data_dictionary.md (synthetic vs real, calibration sources) and tests/test_generate.py.
+Use docs/research/decisions/D6.md and docs/decisions.md as the agreed basis.
 ```
 **Check:** monthly churn rate, engagement decline before churn, and how cleanly each synthetic feature separates churners from non-churners. If the separation is too clean, add noise.
 
