@@ -143,12 +143,28 @@ Oct-Nov have not been looked at so far.
 
 ### Phase 5: What drives predictions
 ```
-/start-phase SHAP for the LightGBM model in src/churn/explain.py: interventional TreeSHAP with a
-training background sample; global importance cross-checked with permutation importance;
-dependence plots for the top 5 features; 3 example subscribers. Word every driver as an
-association, and use the non-randomly assigned retention offer to show confounding.
+/start-phase Phase 5 (drivers and the confounding demo) in src/churn/explain.py; the notebook
+notebooks/02_drivers.ipynb only calls package functions and plots. Use the frozen Phase 4
+models in artifacts/model/ (no refitting, no new tuning) and take X only via get_xy(). The
+recommended model is the logistic regression (pre-set rule on test), so explain it first:
+global drivers from its standardised weights (artifacts/output/logistic_coefficients.csv) and
+per-subscriber reasons as weight x standardised value. Use LightGBM as the comparison model:
+interventional TreeSHAP with a training background sample, and check whether the two models
+agree on the top drivers. Cross-check global importance with permutation importance (ask me
+whether on validation or test rows). Show how lapse risk changes with each of the top 5 drivers,
+and the top reasons for 3 example subscribers (high, medium, low risk), with no audit columns
+(country, age_band) shown. Confounding demo: join the ground-truth offer for each row's current
+renewal (data/processed/ground_truth/renewals.parquet, read only here, never as a feature) and
+compare three estimates of the offer's effect on lapse: naive (offered vs not offered), adjusted
+within deciles of the model's risk score, and the planted truth (about 20% relative reduction).
+Word every driver as an association. Say plan, promo-end and price-change effects are planted
+drivers the model recovered, not discoveries; plan dominates (logistic weight -1.8); offers_90d
+is confounded by targeting; the notice-period exclusion strengthens auto-renew; and the
+generator's offer targeting looks ahead to auto-renew at expiry (46 rows). Save figures to
+docs/figures/ and ask me whether make explain joins make all. Use docs/research/decisions/D16.md,
+D20.md, docs/decisions.md and docs/data_dictionary.md as the agreed basis.
 ```
-**Decision:** explanation method and wording (D16).
+**Decisions:** explanation method and wording (D16); permutation rows; example subscribers; confounding adjustment; `make explain` in `make all`.
 
 ### Phase 6: Content features comparison ✂️ cut
 Cut before starting (logged decision: content/LLM feature scope). Per-subscriber headline

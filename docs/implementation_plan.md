@@ -43,7 +43,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | 2 | Snapshots, labels, features, leakage test | 1:00 | 1:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:30) |
 | 3 | EDA + engaged-subscriber definition | 0:35 | 2:25 | 3 / 3 | ✅ **PHASE COMPLETE** (took 1:00) |
 | 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 9 / 9 | 🟡 IN PROGRESS |
-| 5 | Drivers + confounding demo | 0:35 | 4:15 | 0 / 5 | ⬜ NOT STARTED |
+| 5 | Drivers + confounding demo | 0:35 | 4:15 | 0 / 6 | ⬜ NOT STARTED |
 | 6 | Content features comparison | — | — | — | ✂️ **CUT** (README note) |
 | 7 | Clean-room reproducibility | 0:15 | 4:30 | 0 / 3 | ⬜ NOT STARTED |
 | — | Buffer | 1:00 | 5:30 | — | — |
@@ -206,25 +206,30 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 ## ⬜ Phase 5: Drivers + confounding demo (0:35) · checkpoint at 4:15 · NOT STARTED
 **Decisions to ask**
-- ⬜ SHAP background sample
-- ⬜ example subscribers
-- ⬜ confounding comparison method
+- ⬜ permutation importance on validation or test rows
+- ⬜ SHAP background sample (LightGBM comparison)
+- ⬜ example subscribers (how to pick high / medium / low risk)
+- ⬜ confounding adjustment (deciles of model risk, or an alternative)
+- ⬜ whether `make explain` joins `make all`
 
-**Tasks (0 / 5)**
-1. ⬜ `explain.py: shap_global(model, X_background, X_test)`: interventional TreeSHAP.
-2. ⬜ `explain.py: permutation_check(model, X_val, y_val, seed)`
-3. ⬜ `explain.py: dependence_plots(top_n=5)` + `example_explanations(n=3)`
-4. ⬜ `explain.py: confounding_demo(df, ground_truth)`: three estimates of the offer effect: naive, within risk deciles, and the planted truth.
-5. ⬜ `notebooks/02_drivers.ipynb`; `make explain` added to `all`.
+> Updated 2026-12-02 after Phase 4: the recommended model is the **logistic regression** (pre-set rule on test), so it is explained first; LightGBM SHAP is the comparison. Models are frozen: no refitting or tuning in this phase.
 
-**Carried from the Phase 2 leakage review** (`docs/reviews/leakage_review_20261202_0037.md`): N1 the generator's offer targeting uses auto-renew as of expiry, not offer date (46 rows; state it in the confounding demo) · N2 promo/price features reproduce planted drivers exactly, so present them as recovered, not discovered; `days_since_promo_end` is negative while a promo runs · N5 the notice-period exclusion removes only auto-renew-on lapsers, which strengthens `auto_renew_at_snapshot` · N3 no-op auto-renew events on start date (don't build toggle-count features).
+**Tasks (0 / 6)**
+1. ⬜ `explain.py: logistic_drivers(fitted, X)`: global drivers from the standardised weights, and per-subscriber reasons as weight × standardised value.
+2. ⬜ `explain.py: shap_global(lightgbm, X_background, X_eval)`: interventional TreeSHAP with a training background sample; compare the top drivers with the logistic model's.
+3. ⬜ `explain.py: permutation_check(model, X, y, seed)`: cross-check global importance (rows: decided at start-phase).
+4. ⬜ `explain.py: driver_curves(top_n=5)` + `example_explanations(n=3)`: how risk changes with each top driver; top reasons for a high, medium and low-risk subscriber, without audit columns (country, age_band).
+5. ⬜ `explain.py: confounding_demo(snapshots, ground_truth)`: ground-truth offer for each row's current renewal (`ground_truth/renewals.parquet`, read only here, never a feature); three estimates of the offer effect: naive, within model-risk deciles, and the planted truth (~20% relative reduction).
+6. ⬜ `notebooks/02_drivers.ipynb` (calls package functions and plots; figures to `docs/figures/`); `make explain` target, joining `make all` if decided.
+
+**Carried from the Phase 2 leakage review** (`docs/reviews/leakage_review_20261202_0037.md`) **and the Phase 4 stats review** (`docs/reviews/stats_review_20261202_2225.md`): plan dominates (logistic weight −1.8 vs −0.5 next; 60–68% of the top-5% list is annual) · `offers_90d` is confounded by targeting · N1 the generator's offer targeting uses auto-renew as of expiry, not offer date (46 rows; state it in the confounding demo) · N2 promo/price features reproduce planted drivers exactly, so present them as recovered, not discovered; `days_since_promo_end` is negative while a promo runs · N5 the notice-period exclusion removes only auto-renew-on lapsers, which strengthens `auto_renew_at_snapshot` · N3 no-op auto-renew events on start date (don't build toggle-count features).
 
 **Checkpoint 5 exit criteria**
-- ⬜ global drivers are cross-checked against permutation importance
+- ⬜ global drivers are cross-checked against permutation importance, and logistic vs LightGBM drivers compared
 - ⬜ the confounding demo shows naive vs adjusted vs true
 - ⬜ all wording describes associations
 
-**If behind:** global SHAP + the confounding demo only.
+**If behind:** logistic drivers (task 1) + the confounding demo (task 5) only; LightGBM SHAP becomes a README note.
 
 > **Phase complete:** ⬜ clock ___ · commit ___
 
