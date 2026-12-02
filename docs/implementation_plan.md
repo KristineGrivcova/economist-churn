@@ -40,7 +40,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 |---|---|---|---|---|---|
 | 0 | Pre-work (outside the box) | — | — | 3 / 3 | ✅ **PHASE COMPLETE** |
 | 1 | Synthetic dataset + content layer | 0:50 | 0:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:07) |
-| 2 | Snapshots, labels, features, leakage test | 1:00 | 1:50 | 12 / 12 | 🟡 IN PROGRESS |
+| 2 | Snapshots, labels, features, leakage test | 1:00 | 1:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:30) |
 | 3 | EDA + engaged-subscriber definition | 0:35 | 2:25 | 0 / 3 | ⬜ NOT STARTED |
 | 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 0 / 9 | ⬜ NOT STARTED |
 | 5 | Drivers + confounding demo | 0:35 | 4:15 | 0 / 5 | ⬜ NOT STARTED |
@@ -49,7 +49,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | — | Buffer | 1:00 | 5:30 | — | — |
 | W | Write-up (outside the box) | — | — | 0 / 4 | ⬜ NOT STARTED |
 
-**Clock used:** 2:07 / 6:00. Phase 1 ran 1:17 over budget. 3:53 remains; Phases 2–7 need 3:40 as planned, so **0:13 spare** (was 1:00 buffer). See the cut order.
+**Clock used:** 4:37 / 6:00. Phase 1 ran 1:17 over budget and Phase 2 1:30 over. **1:23 remains**; Phases 3–7 need 2:40 as planned, so the plan is **1:17 short** (the 1:00 buffer is gone). Cuts must be decided at Phase 3's `/start-phase`; see the cut order.
 
 **How each phase runs:**
 1. `/start-phase` asks the phase's decisions.
@@ -112,7 +112,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 ---
 
-## 🟡 Phase 2: Snapshots, labels, features, leakage test (1:00) · checkpoint at 1:50 · IN PROGRESS
+## ✅ Phase 2: Snapshots, labels, features, leakage test (1:00) · checkpoint at 1:50 · PHASE COMPLETE
 **Decisions to ask**
 - ✅ what counts as a renewal
 - ✅ the notice-period definition (cancellation_request in [term_start, t))
@@ -145,7 +145,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 **If behind:** this phase is never cut. Take the time from Phase 3 (one engaged definition only).
 
-> **Phase complete:** ⬜ clock ___ · commit ___
+> **Phase complete:** ✅ clock 2:30 (18:20–09:49 next day with breaks; 150 active minutes as reported, budget 1:00) · commit `e605530`
 
 ---
 
