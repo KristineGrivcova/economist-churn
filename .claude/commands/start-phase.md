@@ -12,6 +12,8 @@ Do NOT write or edit any code in this step.
 3. List every analytical or design decision this phase needs. For each one, ask me
    using the AskUserQuestion tool: 2–4 options, a one-line trade-off per option, and
    your recommendation marked "(Recommended)". Ask at most 4 questions at a time.
+   Write each question in plain language (see "How to write" in CLAUDE.md): say what is
+   being decided and why it matters, and give each trade-off in everyday words.
 4. Point out any risk of leakage, overclaiming or privacy issues in this phase.
 5. After I answer, summarise the agreed plan in 5 lines or fewer, remind me to
    /log-decision the important choices, and wait for me to say "go".

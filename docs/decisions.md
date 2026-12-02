@@ -267,3 +267,10 @@ Entries are added with `/log-decision`. Newest at the bottom.
 - **Why:** Makes the review response complete on paper; every SHOULD-FIX sub-point is either done or a named Phase 4 task.
 - **Trade-offs / risks:** (From discussion: a plan edit only, no code or time cost now; these items concern model code that only exists from Phase 4.)
 - **Revisit if:** Not stated.
+
+## Engaged subscriber definition (D7) — 2026-12-02 14:21
+- **Decision:** Engaged subscriber = active on at least 8 of the last 28 days before the snapshot.
+- **Alternatives considered:** Three tiers (dormant 0–3 / occasional 4–11 / habitual 12+ days); at least 4 of 28 days (flags the least-engaged quarter); at least 12 of 28 days (a strict "habit" definition).
+- **Why:** Lapse falls smoothly with active days (no knee), so the threshold is a product choice. 8 matches the ~8 days/month benchmark, splits the base 49/51, is stable month to month (46–52%), and separates lapse 2.1% vs 5.5%.
+- **Trade-offs / risks:** (From discussion: the numbers come from a rough scratchpad analysis, to be rebuilt in Phase 3 on the real snapshot table; the ~8 days benchmark is a lower-quality industry source, used as a reference point, not evidence. Engaged readers lapsing less is an association, not proof that more reading keeps people.)
+- **Revisit if:** (From discussion: the Phase 3 numbers on the real snapshot table differ clearly from these.)

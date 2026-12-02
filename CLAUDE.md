@@ -16,6 +16,18 @@
 - Real logic lives in `src/churn/`. Notebooks only call package functions and plot.
 - Fixed random seeds everywhere. The full pipeline must run via `make all`.
 
+## How to write (replies, docs, decision questions, log entries)
+- Plain, simple language first. Short sentences, everyday words.
+- Start with the answer or the question in one line, then explain.
+- When a technical term is needed (PR-AUC, bootstrap, calibration), name it and explain it
+  in one plain sentence the first time it appears.
+- Use concrete numbers from our data instead of abstract descriptions
+  ("lapse falls from 10% at 0 days to 1% at 20+ days").
+- Say what each choice means in practice: "In plain terms: ...".
+- Decision questions: what is being decided and why it matters, then each option's
+  trade-off in everyday words, then my recommendation.
+- Keep it accurate: simple wording must not drop caveats (uncertainty, association vs cause).
+
 ## Analytical rules (non-negotiable)
 - Unit of analysis: (subscriber_id, snapshot_date), monthly snapshots.
 - Features may only use events strictly BEFORE snapshot_date.

@@ -105,10 +105,16 @@ agreed basis.
 
 ### Phase 3: EDA and the "engaged subscriber" definition
 ```
-/start-phase Engagement EDA in notebooks/01_eda.ipynb using functions from src/churn/features.py.
-Compare stayers vs churners on active days, recency, volume, breadth of sections, newsletter and
-podcast use, and engagement trend. Propose 2-3 candidate definitions of an engaged subscriber and
-show 30-day churn for each, with confidence intervals and month-to-month stability.
+/start-phase Engagement EDA in notebooks/01_eda.ipynb, reading data/snapshots/snapshots.parquet
+(built in Phase 2) with any new logic in src/churn/ (e.g. engaged_flag in features.py, rate_with_ci
+in evaluate.py); the notebook only calls package functions and plots. Compare renewers vs lapsers
+(label = lapse at renewal, renewal-due cohort) on active days, recency, articles, coarse section
+shares and breadth, newsletter/podcast use, app share and the 28-day trend; show lapse rate by
+snapshot month (May price rise). Propose 2-3 candidate definitions of an engaged subscriber from
+engagement features only (not contract features), and show the lapse rate for each with bootstrap
+confidence intervals and month-to-month stability. Describe differences as associations, keep
+section reading at coarse level only, and save figures to docs/figures/. Use
+docs/research/decisions/D7.md, docs/decisions.md and docs/data_dictionary.md as the agreed basis.
 ```
 **Decision:** the engaged definition (D7) is a product decision, so I choose it.
 
