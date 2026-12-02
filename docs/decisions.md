@@ -400,3 +400,34 @@ Entries are added with `/log-decision`. Newest at the bottom.
 - **Why:** One row per model; consistent across validation and test.
 - **Trade-offs / risks:** (From discussion: stats review S3; Platt never changes the ranking, so the small validation differences between calibrated and uncalibrated ranking numbers were an artefact of stitching five fold calibrators. Fits the brief's "metrics that fit the decision" and clear communication.)
 - **Revisit if:** Not stated.
+
+## Recommended model: logistic regression — 2026-12-02 23:02
+- **Decision:** The logistic regression is the recommended model, as the outcome of the recommended-model rule fixed before test.
+- **Alternatives considered:** LightGBM (recommended only if its PR-AUC advantage over logistic excluded zero on test).
+- **Why:** The pre-set rule: on test, LightGBM − logistic PR-AUC was −0.004 [−0.011, +0.004], which includes zero, so the simpler, explainable model is recommended.
+- **Trade-offs / risks:** (From discussion: test, Oct–Nov, 24,871 rows, lapse rate 3.7%: logistic PR-AUC 0.195 [0.170–0.223], top-5% precision 23.0% [20.5–25.3%], lift 6.2×; LightGBM 0.191, 22.7%. Both beat the recency rule and the plan rule on PR-AUC, but not the plan rule on top-5% precision (+0.9 / +0.6 pts, ranges include zero), so most of the top-5% list comes from plan and auto-renew. The model recovers the generator's planted signal (ROC-AUC 0.78); these are not findings about real readers.)
+- **Revisit if:** Not stated.
+
+## How test is scored in the pipeline — 2026-12-02 23:02
+- **Decision:** `make train` runs in two passes: a validation run freezes the top-5% cutoffs and a content fingerprint of the validation predictions; the `--score-test` run must reproduce that fingerprint before it writes test predictions. The Makefile now defaults to scoring and evaluating test. Test figures go to `docs/figures/`; validation figures go to `artifacts/figures/` (not committed). The frozen file is committed as `docs/checks/frozen_validation.json`.
+- **Alternatives considered:** One pass with test scored directly; keeping test behind a manual Makefile switch.
+- **Why:** The AI chose this while implementing "score test once" and the pre-test extras, so that `make all` works from a fresh clone and any rerun proves it tests the reviewed model.
+- **Trade-offs / risks:** (From discussion: chosen by the AI during implementation, not asked beforehand. Training runs twice, so `make all` takes about 3 minutes. Reruns reproduce the same test numbers exactly; they are not a second look at test.)
+- **Revisit if:** Not stated.
+
+## Small Phase 4 implementation choices — 2026-12-02 23:02
+- **Decision:**
+  - LightGBM learning rates are 0.05 and 0.1.
+  - The logistic regression log-transforms only days since last read, newsletter opens and tenure. Active days (bounded 0–28), the trend (can be negative), the price change (few values) and auto-renew (0/1) are used as they are.
+  - `choose_k_on_validation` was replaced by a frozen validation top-5% cutoff, used on test as a drift check, because k is fixed at 5%.
+- **Alternatives considered:** Not stated.
+- **Why:** The AI made these while implementing the agreed decisions ("2 learning rates", "log-transform skewed counts", "k fixed before test").
+- **Trade-offs / risks:** (From discussion: made by the AI without asking, logged so they are on record. The k change was reported at the time and not objected to.)
+- **Revisit if:** Not stated.
+
+## No colour validator for figures — 2026-12-02 23:02
+- **Decision:** No colour-validator tooling is installed. Figures stay single-colour (one blue series plus grey reference lines, matching the Phase 3 figures), with a plain-Python contrast check: blue 4.1:1, grey 5.7:1 on white.
+- **Alternatives considered:** Node.js inside `.venv` as dev extras; Homebrew system-wide; a Python colour library in a dev-only extra.
+- **Why:** Not sure it is needed; use what is easy for figures.
+- **Trade-offs / risks:** (From discussion: the dataviz validator needs Node.js, which is not installed. With one colour per chart there are no colour pairs to test, only contrast. A multi-colour chart would need the palette's pre-checked first three slots.)
+- **Revisit if:** Not stated.

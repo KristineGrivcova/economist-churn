@@ -139,3 +139,25 @@ This matches research D22 (quarterly plus triggered retraining; real performance
 
   I chose the 8 fixed inputs with log-transformed counts and the L2 strength tuned on validation. A lasso-chosen list would be unstable with only 455 validation lapses (decision log: *Logistic regression baseline*).
 - **How it was caught:** My review (I questioned the option list before answering).
+
+## Statistics reviewer caught weaknesses in the AI's evaluation design before test — 2026-12-02 23:02
+- **AI proposed:** An evaluation with three weaknesses:
+  - a single "no model" baseline ranking by days since last read only;
+  - a segment report giving precision@5% within each segment;
+  - calibrated validation scores used for every metric, including ranking.
+- **Problem:**
+  - **The baseline ignored plan,** so the models' lift over it (6× vs 2.5×) overstated what they add. A plan-aware rule (annual first, then auto-renew off, then recency) reached 21% top-5% precision on validation, against 22–24% for the models.
+  - **The segment metric ranked each segment against itself,** but the team contacts the overall top 5%. It said nothing about who actually gets contacted.
+  - **Stitching five cross-fitted calibrators changed the validation ranking slightly,** which would have made validation and test tables inconsistent.
+  - **Also flagged:** no pre-set rule for choosing between LightGBM and logistic on test, and Platt was not to be described as "improved calibration".
+- **Correction:** I chose to run the stats-reviewer before scoring test, not after as planned. Following its report I decided:
+  - a pre-set winner rule;
+  - a second, plan-aware rule baseline;
+  - ranking metrics from raw scores and calibrated scores only for probability checks;
+  - fairness measured on the real contact list;
+  - Oct vs Nov reported separately;
+  - frozen cutoffs and a fingerprint;
+  - calibration inside the top 5%.
+
+  All were fixed while test was still unseen (report: `docs/reviews/stats_review_20261202_2225.md`).
+- **How it was caught:** The stats-reviewer subagent, run before test at my request.
