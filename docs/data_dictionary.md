@@ -11,7 +11,8 @@ Subscriber, subscription and engagement tables are **identical with or without t
 Content uses its own random stream, so only `article_id` in `reads` changes.
 
 **Window:** 12 months, 2025-01-01 to 2025-12-31, with no warm-up history. Monthly snapshots
-(Phase 2) run from April (after 90 days of history) to November (labels known by 31 December).
+run from 1 April (after 90 days of history) to 1 November (labels known by 31 December); see
+[Snapshot table](#snapshot-table-datasnapshotssnapshotsparquet).
 
 **What any model can and cannot show.** The model can only rediscover what the generator
 planted, plus noise. A good result shows that the pipeline works and is free of leakage; it is
@@ -94,7 +95,8 @@ initial base, terms before the one running on 1 January are not listed.
 | `cancellation_request` | Switches renewal off. Access continues until term end, and that rest-of-term is the **notice period**. Only lapsers who still had auto-renew on file one, a median of 5 days before expiry |
 | `auto_renew_off`, `auto_renew_on` | Setting changed. Less engaged subscribers switch off more often |
 
-A **lapse** has no event of its own. It is a term end with no renewal, to be derived in Phase 2.
+A **lapse** has no event of its own. It is a term end with no renewal within 30 days, derived in
+`src/churn/snapshots.py` (see the snapshot table's `label`).
 A lapsed subscriber never returns.
 
 ### `offers.parquet`: retention offers sent
@@ -119,6 +121,66 @@ model feature** (privacy rule). Kept to link real content for documentation.
 for the synthetic catalogue). Bylines (`authors`), `link` and `short_description` are dropped on
 load. The 42 categories map to 7 coarse sections (`src/churn/content.py`). Identity and religion
 categories fall into the broad `society` section.
+
+## Snapshot table (`data/snapshots/snapshots.parquet`)
+
+Built by `make snapshots` (`src/churn/snapshots.py` + `src/churn/features.py`) from the
+observable tables only (`subscribers`, `terms`, `events`, `offers`, `engagement_daily`; never
+`reads` or `ground_truth/`, enforced by `load_tables`). One row per
+**(subscriber_id, snapshot_date)**; snapshots on the 1st of each month, April to November 2025.
+Seed 42: 100,791 rows, 12.4–13.0k per snapshot.
+
+**Who is in a snapshot at date t (renewal-due cohort):**
+- the subscriber's current term is running at t and expires in **(t, t + 30 days]**;
+- that term already existed at t: it is the first listed term, or a `renewal` dated in
+  [term_start, t) started it. Otherwise the subscriber is still in the grace period after the
+  previous expiry, and the term is only in `terms` because they renewed later (excluded: 859–1,007
+  rows per snapshot);
+- no `cancellation_request` dated in [term_start, t) (notice period; excluded: 65–147 per snapshot).
+
+Lapsed subscribers have no running term, so they never appear.
+
+**Label (`label`):** 1 if there is no `renewal` event in [term_end, term_end + 30 days], else 0;
+cross-checked against the next term in `terms` (the build fails if they disagree). Fully known
+at t + 60 days. Lapse rate per snapshot 3.2–3.9%, May 5.3% (price rise).
+
+**Columns that are not features:**
+
+| Column | Purpose |
+|---|---|
+| `subscriber_id`, `snapshot_date` | Row key |
+| `term_number`, `term_start`, `term_end` | The due term; for checks and segment reports |
+| `label` | Target (lapse at renewal) |
+| `country`, `age_band` | **Audit only**, for fairness checks; never model inputs |
+
+**Model inputs:** exactly the 34 columns in `FEATURE_COLUMNS`, selected only through
+`get_xy(table)`. Every feature uses data dated strictly before t; engagement windows are
+[t − w days, t).
+
+| Feature | Definition | Missing values |
+|---|---|---|
+| `history_days` | Days of observable history before t: from the later of `start_date` and 2025-01-01, capped at 90 | none |
+| `active_days_{7,28,90}d` | Days with any activity in the window | 0 if none |
+| `articles_{7,28,90}d` | Articles read in the window | 0 if none |
+| `newsletter_opens_{7,28,90}d`, `podcast_listens_{7,28,90}d` | Opens / listens in the window | 0 if none |
+| `days_since_last_active` | Days since the last active day before t | 91 if no activity in 90 days |
+| `share_<section>_90d` (7 sections) | Share of the 90-day articles in each coarse section | NaN if no articles |
+| `sections_read_90d` | Number of sections with at least one article in 90 days | 0 if none |
+| `app_share_90d` | Share of 90-day active days on the app | NaN if no activity |
+| `active_days_trend_28d` | Active days in the last 28 days minus days 29–56 before t | NaN if `history_days` < 56 |
+| `plan`, `acquisition_channel` | Raw strings; encoded in the model step, fitted on training data | none |
+| `tenure_days` | Days from `start_date` to t | none |
+| `price_paid` | Price of the current (due) term | none |
+| `next_price_change_pct` | Price of the next term from the published schedule (+12% for terms from 1 May; promo discount while the promo runs), relative to `price_paid`. Never read from the next term, which exists only for renewers | none |
+| `joined_on_promo` | 1 if the subscriber joined on an introductory discount | none |
+| `days_since_promo_end` | t − `promo_end_date`; **negative while the promo is still running** | NaN if no promo |
+| `auto_renew_at_snapshot` | Auto-renew setting before t: the last `auto_renew_on/off` event before t, else `auto_renew_at_start` | none |
+| `offers_90d` | Retention offers in [t − 90, t) | 0 if none |
+| `days_since_last_offer` | Days since the latest offer in [t − 90, t) | NaN if none |
+
+Counts are raw: a new subscriber's 90-day counts cover less than 90 days, and `history_days`
+says how much. Not features: `device` per day (only via `app_share_90d`), article-level reads,
+cancellation history (always 0 in the cohort, because cancelling always ends in a lapse).
 
 ## Ground truth (`data/processed/ground_truth/`)
 
@@ -147,3 +209,24 @@ For generator checks and the Phase 5 confounding demo only. **Never read by feat
   date.
 - **The real catalogue is HuffPost-shaped (38% lifestyle, 4% business):** reading follows each
   subscriber's own preferences, not catalogue frequencies.
+- **Monthly subscribers who started on the 1st are never scored (~3% of subscribers):** their
+  expiry always falls on a snapshot date. With the (t, t + 30] window, the due term either starts
+  on t (its renewal is dated t, not before t) or expires at t + 31. Start day has no planted
+  effect, so on this data the gap is random. In production it would be a real coverage gap.
+  Annual subscribers are not affected.
+- **The notice-period exclusion only removes auto-renew-on lapsers:** subscribers with auto-renew
+  off lapse passively and never file a cancellation, so they always stay in the cohort. This is
+  point-in-time correct, but it strengthens `auto_renew_at_snapshot` and should be mentioned when
+  interpreting drivers.
+- **No-op auto-renew events on the start date:** every subscriber who joined in 2025 has an
+  `auto_renew_on/off` event dated on `start_date` that repeats `auto_renew_at_start`. Harmless for
+  `auto_renew_at_snapshot`, but a "number of toggles" feature would be inflated.
+- **Promo and price features reproduce planted drivers:** `days_since_promo_end`,
+  `next_price_change_pct` and `price_paid` recover the generator's `promo_just_ended` and
+  `price_rise_first_renewal` inputs exactly. A model that uses them is recovering what was
+  planted, not discovering it.
+- **Offer targeting looks slightly ahead:** the generator decides offers using auto-renew status
+  as of expiry, though offers are sent 7–21 days earlier (46 snapshot rows affected). Feature
+  code is unaffected; it matters for the Phase 5 confounding demo.
+- **Ground truth has an `auto_renew` column measured as of expiry (after t).** The model feature
+  is named `auto_renew_at_snapshot` so the two cannot be confused.

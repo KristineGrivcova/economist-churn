@@ -40,7 +40,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 |---|---|---|---|---|---|
 | 0 | Pre-work (outside the box) | — | — | 3 / 3 | ✅ **PHASE COMPLETE** |
 | 1 | Synthetic dataset + content layer | 0:50 | 0:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:07) |
-| 2 | Snapshots, labels, features, leakage test | 1:00 | 1:50 | 0 / 11 | ⬜ NOT STARTED |
+| 2 | Snapshots, labels, features, leakage test | 1:00 | 1:50 | 12 / 12 | 🟡 IN PROGRESS |
 | 3 | EDA + engaged-subscriber definition | 0:35 | 2:25 | 0 / 3 | ⬜ NOT STARTED |
 | 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 0 / 9 | ⬜ NOT STARTED |
 | 5 | Drivers + confounding demo | 0:35 | 4:15 | 0 / 5 | ⬜ NOT STARTED |
@@ -112,30 +112,36 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 ---
 
-## ⬜ Phase 2: Snapshots, labels, features, leakage test (1:00) · checkpoint at 1:50 · NOT STARTED
+## 🟡 Phase 2: Snapshots, labels, features, leakage test (1:00) · checkpoint at 1:50 · IN PROGRESS
 **Decisions to ask**
-- ⬜ what counts as a renewal
-- ⬜ the notice-period definition
-- ⬜ look-back windows
-- ⬜ how to handle auto-renew
+- ✅ what counts as a renewal
+- ✅ the notice-period definition (cancellation_request in [term_start, t))
+- ✅ look-back windows (7/28/90 from the brief; trend, short history, sections, offers)
+- ✅ how to handle auto-renew (feature as of t, from the brief; segment reporting in Phase 4, D4)
+- ✅ grace-period subscribers; next-renewal price; output layout; 1st-of-month gap (found during task 2)
+- ✅ recency when there's no activity; NaN scope for short history; device feature (found during task 5)
+- ✅ no-promo encoding (found during task 6)
 
-**Tasks (0 / 11)**
-1. ⬜ `snapshots.py: snapshot_dates(...)`: returns Apr 1 … Nov 1.
-2. ⬜ `snapshots.py: renewal_due_cohort(terms, t)`: active, expiry in (t, t+30], not cancelled or in a notice period.
-3. ⬜ `snapshots.py: label_lapse(cohort, terms)`: 1 if there is no renewal within 30 days after expiry.
-4. ⬜ `snapshots.py: build_snapshots(data_dir)`: writes `data/snapshots/snapshots.parquet`.
-5. ⬜ `features.py: engagement_features(events, t, windows)`: only events dated `< t`. Active days, articles, recency, breadth, coarse section shares, newsletter/podcast, 28-day trend.
-6. ⬜ `features.py: contract_features(subs, terms, offers, t)`: tenure, plan, price, price change at the next renewal, days since promo end, auto-renew as of t, channel, offers before t.
-7. ⬜ `features.py: build_feature_table(snapshots, data_dir)`: label kept in a separate column.
-8. ⬜ `tests/test_no_leakage.py`: truncate at t and assert identical features; inject future events and assert unchanged; no label or ground-truth columns.
-9. ⬜ `tests/test_snapshots.py`: toy cases for the expiry window, exclusions and labels.
-10. ⬜ Makefile: `snapshots` also builds the feature table.
-11. ⬜ leakage-reviewer subagent + `make review`. Findings addressed or noted.
+> Agreed (logged 18:43, 22:48 and later): exclude subscribers whose term only exists because of a renewal on/after t (grace period, ~7% of due terms) · notice period = cancellation_request in [term_start, t) · label = no `renewal` in [E, E+30], asserted against the next term row · next-renewal price from the published schedule (never the next term's price_paid) · raw counts + `history_days`; only the trend is NaN (when `history_days` < 56) · recency capped at 91 when there's no activity in 90 days · device as `app_share_90d` · no-promo: `days_since_promo_end` NaN + `joined_on_promo` flag · trend = active days last 28 − days 29–56 · 90-day section shares + breadth count · `offers_90d` + `days_since_last_offer` · one output table, X selected only via `FEATURE_COLUMNS` · keep the (t, t+30] rule; monthly subscribers who started on the 1st (~3%) are never scored, documented as a coverage gap.
+
+**Tasks (12 / 12)**
+1. ✅ `snapshots.py: snapshot_dates(...)`: returns Apr 1 … Nov 1; raises if any label isn't known by 2025-12-31.
+2. ✅ `snapshots.py: due_terms` + `flag_pending_renewal` + `flag_notice_period`: running, expiry in (t, t+30], term existed at t, not in a notice period. `load_tables` reads only the observable allow-list.
+3. ✅ `snapshots.py: label_lapse(cohort, terms, events)`: 1 if there is no renewal in [E, E+30]; cross-checked against the next term row (0 mismatches).
+4. ✅ `snapshots.py: build_snapshots(data_dir)`: writes `data/snapshots/snapshots.parquet` and prints per-snapshot counts. *(Result: 100,791 rows; 12.4–13.0k per snapshot; lapse 3.2–3.9%, May 5.3% (price rise); excluded per snapshot: 859–1,007 grace, 65–147 notice.)*
+5. ✅ `features.py: engagement_features(...)`: only `engagement_daily` dated in [t−90, t). Active days, articles, newsletter/podcast over 7/28/90; recency (capped at 91 when none); 90-day section shares + breadth count; trend (last 28 − days 29–56, NaN if `history_days` < 56); `history_days`; `app_share_90d` (device, added after checking the challenge brief). *(Result: 24 features, ~0.2 s per snapshot; hand-checked one subscriber. app_share AUC 0.52 (no planted effect). Single-feature AUC: active days 28d 0.676 pooled (0.65–0.70 per snapshot), trend 0.60, recency 0.64, section share 0.51, history_days 0.50.)*
+6. ✅ `features.py: contract_features(...)`: tenure, plan, price paid, next-renewal price change (published schedule via `scheduled_price`), days since promo end (NaN if no promo) + `joined_on_promo`, auto-renew as of t (`auto_renew_as_of`), channel, `offers_90d`, `days_since_last_offer` (NaN if none in 90 days). Plan and channel stay as strings for Phase 4 encoding. *(Result: 11 columns, 0.3 s for all 8 snapshots. The schedule reproduces the current `price_paid` on 100% of rows and the actual next-term price for 100% of the 96,914 renewers (a check only; never a feature). Lapse: annual 22.0% vs monthly 3.1%; auto-renew off 8.5% vs on 3.0%; offered in the last 90 days → higher lapse (3.6% → 4.6–9.8%; confounded by targeting). Single-feature AUC ≤ 0.61: next price change 0.61, auto-renew 0.60, price paid 0.57, offers 0.53, tenure 0.51.)*
+7. ✅ `features.py: build_feature_table(snapshots, data_dir)` + `FEATURE_COLUMNS`: one table; label and audit columns kept out of `FEATURE_COLUMNS` (explicit list of 34; `CATEGORICAL_FEATURES` = plan, channel). Checks: rows line up per snapshot; `check_price_schedule` fails the build if the schedule stops reproducing `price_paid`. *(Result: 100,791 × 42 columns; the 8 non-features are keys, term_number/start/end, label, country, age_band; 0 duplicate keys. NaN: shares/app share 0.8%, trend 5.6%, promo 50.6%, offers 81.9%.)*
+8. ✅ `tests/test_no_leakage.py`: truncate at t and assert identical features; inject future events and assert unchanged; no label or ground-truth columns. Covers the **cohort** as well as all 34 features, at 2 snapshot dates, on a ~2,000-subscriber generated dataset. Injection adds activity, all 4 event types, offers and fake terms on t and t+3. *(Result: 5 tests pass. Mutation check: 5 planted leaks (`<=` instead of `<` for engagement, auto-renew and offers; no upper bound on the grace-period renewal; due terms starting on t) each make the suite fail, but the grace-period leak is caught only by the toy tests in `test_snapshots.py`, not by these leakage tests: `_truncate` keeps grace-period terms (they start before t). Found by the leakage review (S1) and **fixed**: `_truncate` now keeps only terms known before t (independent rule: at most first listed term + number of renewals before t), and injection adds grace-period terms (start before t, renewal after t). Re-run of the reviewer's mutation (grace exclusion off) now fails 4 leakage tests. While writing it, the feature `auto_renew` was renamed `auto_renew_at_snapshot`, because ground truth has an `auto_renew` column measured as of expiry.)*
+9. ✅ `tests/test_snapshots.py`: toy cases for the expiry window, exclusions and labels. *(Result: 11 tests: window edges at t / t+30 / t+31, grace and notice flags (cancellation on t is not a notice period), labels incl. renewal on E+30 = 0 and E+31 = 1, events/terms mismatch raises, `load_tables` refuses reads/ground_truth/articles. `make check`: 28 pass.)*
+10. ✅ Makefile: `snapshots` also builds the feature table. *(No Makefile change needed: `snapshots.main()` now calls `build_feature_table`; `make snapshots` runs in ~3.5 s; the 12 existing tests still pass.)*
+11. ✅ leakage-reviewer subagent + `make review`. Findings addressed or noted. *(Run in-session instead of `make review` (avoids a nested headless `claude -p`). Report: `docs/reviews/leakage_review_20261202_0037.md`. Verdict: PASS with concerns, **no blockers**. S1 fixed (see task 8). S2 addressed: `get_xy(table)` in features.py returns exactly `FEATURE_COLUMNS` + label, with a test; the model-side items are Phase 4 tasks: day-based gap check (task 1), no cross-row features (task 3), no CV inside train or subscriber-level target encoding (task 4), column assert in `train.py` (task 7), fitted-model feature-name test (task 8). N4 done: test fails if any single feature has AUC > 0.9 (a disguised label copy is caught). N1, N2, N3, N5, N6 carried to Phases 4–5 and the README. `make check`: 30 pass.)*
+12. ✅ `docs/data_dictionary.md`: snapshot table columns, feature list and the 1st-of-month coverage gap (added during task 4). *(Result: new "Snapshot table" section: cohort rules with exclusion counts, label, the 8 non-feature columns, all 34 features with definition and missing-value rule (script-checked against `FEATURE_COLUMNS`), `get_xy` rule. Six new quirks: 1st-of-month gap, notice-period asymmetry, no-op auto-renew events, promo/price features reproduce planted drivers, offer-targeting look-ahead, ground-truth `auto_renew` name. Stale "Phase 2" references updated.)*
 
 **Checkpoint 2 exit criteria**
-- ⬜ the leakage test is green
-- ⬜ the leakage review has no open blockers
-- ⬜ row count and base rate per snapshot date look plausible
+- ✅ the leakage test is green (5 tests; mutation-checked)
+- ✅ the leakage review has no open blockers (S1 fixed, S2 addressed, see task 11)
+- ✅ row count and base rate per snapshot date look plausible (see task 4)
 
 **If behind:** this phase is never cut. Take the time from Phase 3 (one engaged definition only).
 
@@ -173,14 +179,14 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 - ⬜ capacity k
 
 **Tasks (0 / 9)**
-1. ⬜ `split.py: time_split(...)` + `check_gaps(..., min_days=60)`: raises an error if a gap is too short.
+1. ⬜ `split.py: time_split(...)` + `check_gaps(..., min_days=60)`: raises an error if a gap is too short. Gaps measured in days between snapshot dates, not counted in months (a one-month gap is only 30–31 days; leakage review S2).
 2. ⬜ `model.py: recency_rule_scores(X)`
-3. ⬜ `model.py: fit_logistic(X_train, y_train)`: Pipeline (imputer, scaler, one-hot) fit on training data only.
-4. ⬜ `model.py: fit_lightgbm(...)`: early stopping on validation, small fixed grid, fixed seed.
+3. ⬜ `model.py: fit_logistic(X_train, y_train)`: Pipeline (imputer, scaler, one-hot) fit on training data only. All model inputs come from `get_xy` only; no features aggregated across a subscriber's snapshot rows (leakage review S2). NaN-heavy columns: promo 51%, offers 82%, trend 6%, shares 1% (N6).
+4. ⬜ `model.py: fit_lightgbm(...)`: early stopping on validation, small fixed grid, fixed seed. No CV inside the training set (random or GroupKFold) and no subscriber-level target encoding; tuning and early stopping use the fixed validation snapshots only (leakage review S2).
 5. ⬜ `model.py: fit_calibrator` / `apply_calibrator` (fit on validation), `save_model` / `load_model`.
 6. ⬜ `evaluate.py`: `evaluate_model`, `compare_models`, `segment_report`, `choose_k_on_validation`, `main()` (churn-eval skill).
-7. ⬜ `src/train.py`: argparse with defaults from the SageMaker `SM_*` environment variables, falling back to local paths; trains all three models; saves to `artifacts/`.
-8. ⬜ `tests/test_split.py`, `tests/test_evaluate.py`
+7. ⬜ `src/train.py`: argparse with defaults from the SageMaker `SM_*` environment variables, falling back to local paths; trains all three models; saves to `artifacts/`. Asserts `list(X.columns) == FEATURE_COLUMNS` before fitting (leakage review S2).
+8. ⬜ `tests/test_split.py`, `tests/test_evaluate.py`: includes a test that each fitted model's feature names equal `FEATURE_COLUMNS`, so no non-feature column can reach a model (leakage review S2).
 9. ⬜ `/run-pipeline`, then stats-reviewer subagent. Findings addressed or noted.
 
 **Checkpoint 4 exit criteria**
@@ -206,6 +212,8 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 3. ⬜ `explain.py: dependence_plots(top_n=5)` + `example_explanations(n=3)`
 4. ⬜ `explain.py: confounding_demo(df, ground_truth)`: three estimates of the offer effect: naive, within risk deciles, and the planted truth.
 5. ⬜ `notebooks/02_drivers.ipynb`; `make explain` added to `all`.
+
+**Carried from the Phase 2 leakage review** (`docs/reviews/leakage_review_20261202_0037.md`): N1 the generator's offer targeting uses auto-renew as of expiry, not offer date (46 rows; state it in the confounding demo) · N2 promo/price features reproduce planted drivers exactly, so present them as recovered, not discovered; `days_since_promo_end` is negative while a promo runs · N5 the notice-period exclusion removes only auto-renew-on lapsers, which strengthens `auto_renew_at_snapshot` · N3 no-op auto-renew events on start date (don't build toggle-count features).
 
 **Checkpoint 5 exit criteria**
 - ⬜ global drivers are cross-checked against permutation importance

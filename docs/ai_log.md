@@ -19,3 +19,9 @@ Entries are added with `/log-override`. Includes cases where a reviewer subagent
 - **Problem:** All three treated the environment as something that already exists; none made the pipeline reproducible from a fresh clone.
 - **Correction:** I asked for the pipeline to set up its own venv or conda environment, install everything there, and for all work (including the AI's) to run inside it.
 - **How it was caught:** My review (answered the option question with a different approach).
+
+## Device dropped from features without asking — 2026-12-01 23:25
+- **AI proposed:** Engagement features without device, reported as "device is left out: it isn't in the brief and has no planted effect".
+- **Problem:** The challenge brief (p.2) lists device as an engagement field the dataset should include; the AI had checked only the Phase 2 prompt and dropped the field itself instead of asking.
+- **Correction:** I asked whether device was in the brief and to double-check the requirements; after the check I chose one feature, app_share_90d.
+- **How it was caught:** My review (I checked the AI's claim against the challenge brief).

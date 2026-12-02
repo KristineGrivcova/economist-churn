@@ -148,3 +148,122 @@ Entries are added with `/log-decision`. Newest at the bottom.
 - **Why:** Seeds alone don't guarantee identical results across library versions.
 - **Trade-offs / risks:** (From discussion: sub-dependencies are not pinned, so installs work across operating systems.)
 - **Revisit if:** Not stated.
+
+## Grace-period subscribers excluded from snapshots — 2026-12-01 18:43
+- **Decision:** Exclude. A term counts as current at snapshot t only if it began with a renewal dated before t, or it is term 1, or it started before the data window.
+- **Alternatives considered:** Score the pending renewal (treat subscribers in their grace period as renewal-due for the expiry that has already passed); use the terms table as-is.
+- **Why:** No dependence on the future.
+- **Trade-offs / risks:** About 7% fewer rows; exclusion counts reported per snapshot. (From discussion: the terms table contains terms that exist only because of a renewal after the snapshot, ~950–1,370 rows per snapshot, and the matching lapsers don't appear at all.)
+- **Revisit if:** Not stated.
+
+## Next-renewal price from the published schedule — 2026-12-01 18:43
+- **Decision:** Compute the next price from list_price, the announced +12% rise (terms from 1 May; announced 15 March, before the first snapshot) and promo end.
+- **Alternatives considered:** Flags only ("promo ends at this renewal", "first renewal after the rise"); both the % change and the flags.
+- **Why:** Known at t.
+- **Trade-offs / risks:** Schedule constants defined once in features.py. (From discussion: the next term's price_paid exists only for renewers, so reading it from terms would leak the label.)
+- **Revisit if:** Not stated.
+
+## Short engagement history — 2026-12-01 18:43
+- **Decision:** Keep raw counts and add history_days = min(90, days since start). Windows that aren't fully observed (e.g. the trend's prior window) are set to NaN.
+- **Alternatives considered:** Rates per observed day; exclude rows with under 90 days of history.
+- **Why:** Simple; LightGBM handles NaN, and the baseline imputes on training data.
+- **Trade-offs / risks:** (From discussion: excluding them would drop first renewals, the high-risk promo-end moment; per-day rates on very few days are noisy.)
+- **Revisit if:** Not stated.
+
+## 28-day engagement trend — 2026-12-01 18:43
+- **Decision:** Active days in the last 28 days minus active days in days 29–56.
+- **Alternatives considered:** Last 28 days minus days 57–84 (matches the generator checks report); ratio of the last 28 days to the prior 28.
+- **Why:** Simple, and needs only 56 days of history, so newer subscribers get fewer NaNs.
+- **Trade-offs / risks:** (From discussion: the generator checks used days 57–84, AUC upper bound 0.60.)
+- **Revisit if:** Not stated.
+
+## What counts as a renewal — 2026-12-01 18:43
+- **Decision:** Label 0 if a `renewal` event falls in [E, E+30 days], where E is the term's expiry. Also assert that this agrees with "next term row exists" in terms.
+- **Alternatives considered:** Renewal event only, with no cross-check; next term row exists in terms.
+- **Why:** Follows D1's advice to re-derive the label from transactions, and catches label bugs.
+- **Trade-offs / risks:** A few lines of extra code.
+- **Revisit if:** Not stated.
+
+## Section features — 2026-12-01 18:43
+- **Decision:** Shares of the 7 coarse sections over 90 days (NaN if no articles), plus breadth = number of sections read in 90 days.
+- **Alternatives considered:** 90-day shares + count + entropy; 28 and 90-day shares + count.
+- **Why:** Follows D8's "Content" row and half of its "Breadth" row; 8 columns, stable, easy to explain.
+- **Trade-offs / risks:** (From discussion: no link between sections and lapse was planted, so these should show ~no lift.)
+- **Revisit if:** Not stated.
+
+## Retention offer features — 2026-12-01 18:43
+- **Decision:** offers_90d and days_since_last_offer (NaN if no offer), both known at t.
+- **Alternatives considered:** Ever-offered flag; count in 90 days only.
+- **Why:** Captures frequency and recency; matches the 90-day look-back used elsewhere (D2/D8).
+- **Trade-offs / risks:** (From discussion: D8 has no offer feature, so including offers comes from the phase brief; offers were assigned non-randomly and are confounded with risk, so they are described only as associations, per D16 and D20.)
+- **Revisit if:** Not stated.
+
+## Snapshot output layout — 2026-12-01 18:43
+- **Decision:** One table holding keys, features, label and the audit columns (country, age_band). X is selected through an explicit FEATURE_COLUMNS list.
+- **Alternatives considered:** Two files: snapshots.parquet (keys, term_end, plan, label, audit columns) plus features.parquet (keys + FEATURE_COLUMNS only).
+- **Why:** Fewer joins.
+- **Trade-offs / risks:** Easier to misuse. (From discussion: the safeguard is the FEATURE_COLUMNS list plus a test that it excludes label, audit and ground-truth columns.)
+- **Revisit if:** Not stated.
+
+## Subscribers who started on the 1st of a month — 2026-12-01 22:48
+- **Decision:** Keep the (t, t+30] window and the grace-period rule unchanged, and document the gap. Monthly subscribers who started on the 1st of a month (831, about 3%) are never scored.
+- **Alternatives considered:** Count a renewal dated on t as known at t (adds ~400–445 rows in 30-day months only; 31-day months still miss them); a window up to the next snapshot, (t, next 1st], plus counting a renewal on t (full coverage, but a 30–31-day horizon and CLAUDE.md reworded).
+- **Why:** No code change; strictly point-in-time and matches CLAUDE.md exactly. On synthetic data it is a random ~3% of monthly subscribers (nothing is planted on start day), so there is no bias.
+- **Trade-offs / risks:** Noted as a production coverage gap in the data dictionary and README. (From discussion: their expiry always lands on a snapshot date, so the due term either starts on t, with its renewal dated t rather than before t, or expires at t+31. Annual subscribers are not affected.)
+- **Revisit if:** Not stated.
+
+## Recency when there is no activity — 2026-12-01 23:19
+- **Decision:** days_since_last_active is capped at 91 (window + 1) when there is no activity in the 90-day look-back.
+- **Alternatives considered:** NaN; look back to the data start (days since last activity anywhere before t).
+- **Why:** No activity in 90 days gets 91. Monotone: larger = longer since last read. Works for LightGBM and the logistic baseline without imputation. Same for every snapshot, since the look-back is always 90 days.
+- **Trade-offs / risks:** (From discussion: with NaN the baseline must impute, and median-imputing "never active" as typical is misleading; looking back to the data start gives the feature a different range per snapshot (Apr max 90, Nov max ~300), adding drift.)
+- **Revisit if:** Not stated.
+
+## Short-history NaN scope — 2026-12-01 23:19
+- **Decision:** Only the trend is NaN, when history_days < 56 (its prior window, days 29–56, is incomplete). The 7/28/90-day counts and 90-day shares stay raw, with history_days telling the model how much history it has. This clarifies the 18:43 short-history entry.
+- **Alternatives considered:** Every incomplete window NaN (counts for any window longer than history_days are NaN too).
+- **Why:** Counts and shares stay raw (understated for new subscribers; history_days tells the model).
+- **Trade-offs / risks:** (From discussion: every-incomplete-window NaN would mean many NaNs for first renewals and more imputation in the baseline. On the July snapshot, 688 rows (5.5%) have a NaN trend.)
+- **Revisit if:** Not stated.
+
+## Device feature — 2026-12-01 23:25
+- **Decision:** One feature, app_share_90d: share of active days on app over 90 days (NaN if no activity).
+- **Alternatives considered:** Leave it out (device stays in the dataset and EDA only; README says why); app and web active-day counts over 28/90 days.
+- **Why:** Uses the brief's engagement field. With no planted effect it should show ~no lift, a second null check alongside section shares.
+- **Trade-offs / risks:** (From discussion: app and web day counts would mostly re-encode active days, the planted signal. On the July snapshot app_share AUC is 0.52.)
+- **Revisit if:** Not stated.
+
+## No-promo encoding — 2026-12-01 23:57
+- **Decision:** days_since_promo_end is NaN for subscribers who never had a promo, plus a 0/1 joined_on_promo column.
+- **Alternatives considered:** NaN only; a sentinel value (e.g. 9999, "ended long ago").
+- **Why:** LightGBM handles NaN; the baseline's imputed value is neutralised by the flag. One extra column, honest meaning.
+- **Trade-offs / risks:** (From discussion: NaN only would let the baseline's median imputation make no-promo subscribers look like promo subscribers whose promo ended about a year ago; a sentinel distorts the linear baseline and is hard to explain. 51% of snapshot rows have no promo.)
+- **Revisit if:** Not stated.
+
+## Leakage review S1: fix the grace-period test gap — 2026-12-02 09:31
+- **Decision:** Fix now. The leakage test's truncation keeps a term only if it existed before t (first listed term, or started by a renewal dated before t), and the injection test adds a term that starts before t but whose renewal is dated on/after t. Re-run the "grace exclusion off" mutation to prove it is caught.
+- **Alternatives considered:** Note only (rely on the 8-row toy tests in test_snapshots.py and document the gap).
+- **Why:** The main leakage test should catch the one leak that is real in this data, not only the toy tests.
+- **Trade-offs / risks:** About 10 minutes. (From discussion: the reviewer found that switching the grace-period exclusion off left both leakage tests passing, because the old truncation kept terms that start before t; ~870–1,000 such rows per snapshot on the real data. After the fix the mutation fails 4 leakage tests.)
+- **Revisit if:** Not stated.
+
+## Leakage review N4: single-feature AUC guard — 2026-12-02 09:31
+- **Decision:** Add a test that fails if any single feature has AUC above 0.9 against the label. The other review notes (N1–N3, N5, N6) are carried to Phases 4–5 and the README.
+- **Alternatives considered:** Rename days_since_promo_end (N2); fix the generator's offer proxy to use auto-renew as of offer date (N1); act on no notes now.
+- **Why:** The forbidden-columns test checks names only, so a copy of the label under an innocent name would pass; this catches it by its values.
+- **Trade-offs / risks:** (From discussion: current maximum single-feature AUC is 0.68; planting the label inside tenure_days makes the test fail.)
+- **Revisit if:** Not stated.
+
+## Leakage review S2: model-input guard built now — 2026-12-02 09:31
+- **Decision:** Build get_xy(table) now, returning exactly FEATURE_COLUMNS and the label, with a test. The 60-day gap check, measured in days, goes into Phase 4's split task.
+- **Alternatives considered:** Build get_xy and the gap check in Phase 4, together with the split and model code.
+- **Why:** About 5 minutes now; Phase 4 starts with the guard in place.
+- **Trade-offs / risks:** (From discussion: the single table holds label, term_number, snapshot_date, country and age_band next to the features, so drop("label") or select_dtypes would let them reach the model; country and age_band stay in the data for fairness audits but are not model inputs.)
+- **Revisit if:** Not stated.
+
+## Leakage review S2: model-side guards added to Phase 4 — 2026-12-02 09:45
+- **Decision:** Add the remaining S2 items to the Phase 4 tasks: no CV inside the training set (random or GroupKFold) and no subscriber-level target encoding, with tuning and early stopping on the fixed validation snapshots only (task 4); train.py asserts list(X.columns) == FEATURE_COLUMNS before fitting (task 7); a test that each fitted model's feature names equal FEATURE_COLUMNS (task 8).
+- **Alternatives considered:** Leave them as review notes only, relying on Phase 4 to remember them.
+- **Why:** Makes the review response complete on paper; every SHOULD-FIX sub-point is either done or a named Phase 4 task.
+- **Trade-offs / risks:** (From discussion: a plan edit only, no code or time cost now; these items concern model code that only exists from Phase 4.)
+- **Revisit if:** Not stated.
