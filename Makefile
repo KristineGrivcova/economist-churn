@@ -43,11 +43,19 @@ snapshots: setup
 eda: setup
 	$(PY) -m jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb
 
+# Test is scored once the models, settings and calibration are frozen (Phase 4, 2026-12-02).
+# train: a validation run freezes the top-5% cutoffs and a fingerprint of the validation
+# predictions; the --score-test run must reproduce that fingerprint before scoring test.
+SCORE_TEST ?= --score-test
+EVAL_SPLIT ?= test
+
 train: setup
 	$(PY) src/train.py
+	$(PY) src/train.py $(SCORE_TEST)
 
 evaluate: setup
-	$(PY) -m churn.evaluate
+	$(PY) -m churn.evaluate --split validation
+	$(PY) -m churn.evaluate --split $(EVAL_SPLIT)
 
 test: setup
 	$(PY) -m pytest -q

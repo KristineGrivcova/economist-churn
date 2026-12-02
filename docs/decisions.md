@@ -309,3 +309,94 @@ Entries are added with `/log-decision`. Newest at the bottom.
 - **Why:** The brief asks for a proposed definition and what healthy engagement looks like, and lists sections/topics as engagement data; the plan split shows the gap is not just monthly vs annual.
 - **Trade-offs / risks:** (From discussion: the conclusion's numbers are typed in by hand, so they don't update if the data changes; they match the seed-42 run.)
 - **Revisit if:** Not stated.
+
+## Phase 4 split — 2026-12-02 21:29
+- **Decision:** Train on Apr–Jun snapshots (38,458 rows, 1,596 lapses), validate on Aug (12,515 rows, 455 lapses), test on Oct–Nov. Gaps Jun 1 → Aug 1 and Aug 1 → Oct 1 are 61 days each, checked in days by `check_gaps`. The tested model is used as trained (no refit before test); a final refit on train + validation and regular retraining are described for production.
+- **Alternatives considered:** Apr–May | Jul–Aug | Oct–Nov (the AI's recommendation: 25,841 training rows, 893 validation lapses); Apr–Jun | Sep | Nov (one-month validation and one-month test); Apr–May | Jul | Sep–Nov (September already seen in Phase 3); refit on Apr–Aug before testing.
+- **Why:** Train 38,458 rows (1,596 lapses), a month fresher; test still untouched.
+- **Trade-offs / risks:** Validation is one month (455 lapses), thin for isotonic calibration and for picking settings, so both are noisier. (From discussion: the tested model's newest training snapshot is 4–5 months older than the test months, so the test result is a cautious estimate; on scoring day t a production model can only train on snapshots at least 60 days old, and would be retrained regularly. See the AI log entry of 21:14 and the illustrations in docs/illustrations/.)
+- **Revisit if:** Not stated.
+
+## Confidence intervals for Phase 4 — 2026-12-02 21:29
+- **Decision:** Likely ranges (95% confidence intervals) on test results resample whole subscribers with all their rows, 1,000 times with a fixed seed; the paired model comparison uses the same draws. `bootstrap_ci` gets a group option.
+- **Alternatives considered:** Resample rows, as in Phase 3.
+- **Why:** Honest about repeats; a small extension of bootstrap_ci (a group option). Same method used for the paired model comparison.
+- **Trade-offs / risks:** (From discussion: monthly subscribers appear in both test months, so resampling rows would make the ranges too narrow; research D15 recommends resampling subscribers. Phase 3's row-based ranges are left as they were.)
+- **Revisit if:** Not stated.
+
+## Calibration method — 2026-12-02 21:29
+- **Decision:** Fit both Platt scaling and isotonic regression on validation and keep the one with the better Brier score (average squared error of the probabilities). The comparison uses 5-fold cross-fitting by subscriber within August (fit on 4/5 of subscribers, score on the other 1/5); the winner is then refitted on all of August.
+- **Alternatives considered:** Isotonic regression (my first choice, when validation had ~890 lapses); switch to Platt (the AI's recommendation after the split changed); no recalibration.
+- **Why:** Fit both and keep the one with the better validation Brier score.
+- **Trade-offs / risks:** (From discussion: training has a higher lapse rate (4.2%, inflated by May) than later months, so the model will likely over-predict; with 455 validation lapses isotonic can follow noise. Comparing on the same rows used for fitting would almost always favour isotonic, so the AI suggested the cross-fitting step. Each subscriber appears once in August, so nothing crosses between months, and test stays untouched.)
+- **Revisit if:** Not stated.
+
+## Capacity k — 2026-12-02 21:29
+- **Decision:** Headline results at the top 5% by risk (about 620 people per month), with 1%, 10% and 20% also shown. k is fixed before test is scored.
+- **Alternatives considered:** 10% headline; choose k on validation (e.g. by an assumed cost and save rate).
+- **Why:** D12's suggested default; the other values are shown so the team can see the trade-off. k is fixed before test is scored.
+- **Trade-offs / risks:** (From discussion: a profit-based k would rest on a save rate that only an experiment can measure.)
+- **Revisit if:** Not stated.
+
+## Simple-rule baseline — 2026-12-02 21:29
+- **Decision:** Rank by days since last read (longer = riskier), ties broken by fewer active days in the last 28.
+- **Alternatives considered:** Auto-renew off first, then days since last read; no rule (logistic regression as the only baseline).
+- **Why:** One number, easy to explain, behaviour only.
+- **Trade-offs / risks:** (From discussion: the brief only says "compared against a simple baseline"; this is the D9 heuristic, what a product team could do today without a model. The logistic regression stays as a second, "simple ML" baseline.)
+- **Revisit if:** Not stated.
+
+## Logistic regression baseline — 2026-12-02 21:29
+- **Decision:** 8 fixed inputs (active days in 28, days since last read, 28-day trend, newsletter opens in 28, auto-renew, plan, next price change, tenure); skewed counts log-transformed; L2 penalty strength chosen on validation; imputer, scaler and encoder fitted on training rows only.
+- **Alternatives considered:** Lasso (L1) choosing inputs from all 34; 8 inputs with no tuning; engagement-only inputs; all 34 inputs.
+- **Why:** Stable and explainable.
+- **Trade-offs / risks:** (From discussion: I asked whether the inputs could be tuned; the options were which inputs (lasso), how strongly (L2 penalty) and in what shape (log transforms). A lasso-chosen list could be unstable with 455 validation lapses. Tuning on validation makes validation scores slightly flattering; test stays clean.)
+- **Revisit if:** Not stated.
+
+## LightGBM tuning — 2026-12-02 21:29
+- **Decision:** 12 fixed settings: tree size 7/15/31 leaves × minimum rows per leaf 50/200 × 2 learning rates; early stopping on validation PR-AUC; no imbalance flags; fixed seed.
+- **Alternatives considered:** Defaults with early stopping only; random search with 30 tries.
+- **Why:** Small, quick, easy to report.
+- **Trade-offs / risks:** (From discussion: D10 suggests a small fixed search of 10–20 settings; with 455 validation lapses a wider search mostly picks up luck.)
+- **Revisit if:** Not stated.
+
+## Calibrated version for test — 2026-12-02 22:34
+- **Decision:** Platt-calibrated probabilities are the final version of the logistic and LightGBM models for test; the uncalibrated versions stay in the outputs for comparison.
+- **Alternatives considered:** No recalibration.
+- **Why:** As decided. Risk numbers then match reality on average, which matters if the team uses them for costs ("20% risk" should mean 20%). Ranking and top-5% list are identical to uncalibrated.
+- **Trade-offs / risks:** (From discussion: Platt beat isotonic on cross-fitted Brier for both models, but neither beat leaving the probabilities alone (0.03219 vs 0.03214 logistic, 0.03206 vs 0.03203 LightGBM); Platt's real effect is correcting the average level, 4.1% / 3.8% → 3.6%, because training includes May's higher lapse rate. It must not be described as "improved calibration".)
+- **Revisit if:** Not stated.
+
+## Statistics review before test — 2026-12-02 22:34
+- **Decision:** Run the stats-reviewer on the split, models, calibration, evaluation and validation results before test is scored, instead of after as planned.
+- **Alternatives considered:** Score test now, review after.
+- **Why:** If it finds a flaw, we fix it without having seen test.
+- **Trade-offs / risks:** Costs ~20–30 min before results. (From discussion: test can be scored only once; a flaw found afterwards could only be reported, not fixed. Report: docs/reviews/stats_review_20261202_2225.md, verdict CONCERNS, no blockers.)
+- **Revisit if:** Not stated.
+
+## Recommended-model rule — 2026-12-02 22:34
+- **Decision:** Written down before test: recommend LightGBM only if its paired test advantage over logistic regression on PR-AUC has a 95% range that excludes zero; otherwise recommend logistic regression (simpler, explainable).
+- **Alternatives considered:** Logistic fixed now from validation (test only confirms); LightGBM fixed now as primary.
+- **Why:** Test decides, but by a pre-set rule, as D9 intends.
+- **Trade-offs / risks:** (From discussion: stats review S1; without a pre-set rule, picking the best-looking test result would be model selection on test. On validation the two are tied: LightGBM − logistic PR-AUC +0.006 [−0.006, +0.018].)
+- **Revisit if:** Not stated.
+
+## Pre-test evaluation extras — 2026-12-02 22:34
+- **Decision:** Before test is scored, add: segment fairness measured on the overall top-5% contact list (share flagged, recall among the segment's lapsers, counts; segments with fewer than 30 lapses flagged); Oct and Nov reported separately; the validation top-5% cutoffs and a checksum of the validation predictions frozen now and checked after scoring test; calibration within the top 5%.
+- **Alternatives considered:** Any subset of these, or none.
+- **Why:** Each makes the one-shot test result more useful or more trustworthy.
+- **Trade-offs / risks:** About 35 min. (From discussion: stats review S4, S5, S6, N4. Within-segment precision ranked each segment against itself, while the team contacts the overall top 5%; the model's newest training snapshot is June, so decay between Oct and Nov should be a planned result.)
+- **Revisit if:** Not stated.
+
+## Second rule baseline (plan-aware) — 2026-12-02 22:34
+- **Decision:** Add a second no-model baseline: annual subscribers first, then auto-renew off, then days since last read. Models are compared against both rules.
+- **Alternatives considered:** Mention a plan-aware rule in the README only.
+- **Why:** Test table shows both rules, so it's clear how much the models add beyond what a team could do with plan and auto-renew alone.
+- **Trade-offs / risks:** The rule was designed after seeing validation (but only uses facts from the EDA). (From discussion: stats review S2; annual subscribers lapse at 23% vs 3% monthly and make up 60% of the models' top 5%; on validation this rule reaches 21.4% top-5% precision vs 22.4% LightGBM and 23.5% logistic.)
+- **Revisit if:** Not stated.
+
+## Ranking vs calibrated scores in reporting — 2026-12-02 22:34
+- **Decision:** Ranking metrics (PR-AUC, top-k, paired comparisons, segments) use the raw model scores; calibrated scores are used only for Brier, reliability curves and average predicted vs actual. One row per model.
+- **Alternatives considered:** Keep both versions everywhere and explain the differences.
+- **Why:** One row per model; consistent across validation and test.
+- **Trade-offs / risks:** (From discussion: stats review S3; Platt never changes the ranking, so the small validation differences between calibrated and uncalibrated ranking numbers were an artefact of stitching five fold calibrators. Fits the brief's "metrics that fit the decision" and clear communication.)
+- **Revisit if:** Not stated.

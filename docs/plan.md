@@ -120,18 +120,23 @@ docs/research/decisions/D7.md, docs/decisions.md and docs/data_dictionary.md as 
 
 ### Phase 4: Baselines, model and evaluation
 ```
-/start-phase Time-based split in src/churn/split.py with at least 60 days between the last
-training and first validation snapshot, and between the last validation and first test snapshot
-(labels take 60 days to mature); check_gaps() raises if either gap is too short. Candidate split
-on the Apr..Nov snapshots: train Apr-May | gap Jun | val Jul-Aug | gap Sep | test Oct-Nov.
-Baselines in src/churn/model.py: a recency rule and a logistic regression on ~6-8 features, with
-all preprocessing (imputer, scaler, encoder) fit on training data only. Main model: LightGBM
-without imbalance flags, early stopping on validation, small fixed search, fixed seed.
-Recalibrate on validation if needed; choose top-k / threshold on validation only; score test
-once. SageMaker-compatible entrypoint in src/train.py (local paths by default). Evaluate every
-model with the churn-eval skill (src/churn/evaluate.py), including a paired bootstrap against the
-baseline. Also tests/test_split.py and tests/test_evaluate.py. Note: only ~2 training snapshots
-(strict 12-month window), so keep the model small and report CIs prominently.
+/start-phase Phase 4 (split, baselines, model, evaluation). Follow the Phase 4 tasks in
+docs/implementation_plan.md, including the leakage-review S2 guards. Read X, y only via
+get_xy() on data/snapshots/snapshots.parquet.
+Build order, so make all goes green early: (1) src/churn/split.py with time_split() and
+check_gaps(min_days=60) between train->val and val->test snapshot dates; (2) recency-rule
+baseline in src/churn/model.py; (3) extend src/churn/evaluate.py for the churn-eval skill
+(reuse bootstrap_ci for CIs and the paired bootstrap), src/train.py (SageMaker-compatible,
+local paths by default) and make train/evaluate; (4) LightGBM without imbalance flags,
+early stopping on validation, small fixed grid, fixed seed; (5) logistic regression on ~6-8
+features with imputer/scaler/encoder fit on training only; (6) calibration and capacity k on
+validation only. Score test once. Extend tests/test_evaluate.py; add tests/test_split.py.
+Candidate split: train Apr-May | val Jul-Aug | test Oct-Nov (25,841 training rows, ~1,100
+lapses); ask me about alternatives. Risk to check: next_price_change_pct marks every monthly
+row in May but almost only annual rows from June, so report test results by plan and flag
+the shift. For monthly plans the price effect is learned from May alone (0% of monthly rows
+in Apr or Jun-Nov), so it is confounded with the month and won't apply to monthly test rows.
+Oct-Nov have not been looked at so far.
 ```
 **Decisions:** split months and gap (D5), baselines (D9), model settings (D10–D11), metrics (D12), calibration (D13), top-k / threshold on validation (D14), uncertainty (D15).
 **Review:** `/run-pipeline`, then the stats-reviewer subagent.

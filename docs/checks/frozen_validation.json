@@ -1,0 +1,16 @@
+{
+  "checksum": "b5612a2ea02bac40f8d84a8602a3088ad0a00d6f74f05bc689ce9cab0e66df51",
+  "rows": 12515,
+  "cutoffs": {
+    "recency_rule": 2127.0,
+    "plan_rule": 102026.3,
+    "logistic": 0.12312298530553423,
+    "lightgbm": 0.11152137645549216
+  },
+  "validation_share_above_cutoff": {
+    "recency_rule": 0.04866160607271274,
+    "plan_rule": 0.050019976028765484,
+    "logistic": 0.050019976028765484,
+    "lightgbm": 0.050019976028765484
+  }
+}

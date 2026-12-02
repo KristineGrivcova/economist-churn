@@ -61,3 +61,81 @@ The `/start-phase` prompts were drafted during pre-work, then revised before eac
 - **Problem:** By this point (after Phases 1–2, with 38 logged decisions and a detailed generator), the implementation choices had become hard to understand. The project needed simplifying, and so did the way choices were explained to me: I must be able to explain every decision in the interview, and the README and product summary are for readers outside data science.
 - **Correction:** I asked for a plain-language explanation of the Phase 3 decisions, then made that style the standard. A "How to write" section was added to CLAUDE.md (plain language first, technical terms explained once, concrete numbers from our data, "in plain terms" for each choice, caveats kept), and the `/start-phase` and `/log-decision` commands now point to it.
 - **How it was caught:** My review (I couldn't follow the explanations easily, so I asked for them to be rewritten).
+
+## The model would be months out of date when tested, and would need retraining — 2026-12-02 21:14
+- **AI proposed:** For the Phase 4 split, train on Apr–May, tune on Jul–Aug and test on Oct–Nov. The recommendation was argued only on test cleanliness (Oct–Nov never looked at) and on the size of the validation and test sets.
+- **Problem:** The AI had not raised how current the model would be. The newest training snapshot (1 May) is 5–6 months older than the test months, longer than the ~3 months over which churn models were found to lose almost no accuracy (Neslin et al. 2006, S1), and the training months include the May price rise. In real use a model would also need regular retraining, which the plan did not cover.
+- **Correction:** I asked why training and validation sit so far ahead of the test months and how the model could stay current. The AI then explained:
+  - **Labels arrive about 60 days late.** This is unavoidable: on scoring day t, the newest usable training snapshot is at least 60 days old.
+  - **The fixed split adds about two more months** because Jul–Aug are kept for tuning and calibration.
+  - **What research says about timing** (D2, D5, D22).
+  - **The refit-before-test option**, which conflicts with fitting isotonic calibration on the same Jul–Aug data.
+  - **How production would retrain**: monthly scoring, delayed-label checks, quarterly retraining, a triggered retrain after events such as a price change.
+
+  The test result will be described as a cautious estimate from a deliberately stale model, and retraining goes into the README's production note. The split itself is still to be decided at the time of this entry.
+  - **Outcome (21:29):** I chose train Apr–Jun | validate Aug | test Oct–Nov instead of the recommended Apr–May | Jul–Aug | Oct–Nov, for more training data and a model one month fresher (decision log: *Phase 4 split*).
+- **How it was caught:** My review (I questioned the recommended split before answering the decision question).
+
+**Illustrations.** These show how the setup works over time. They are conceptual; the notes under each say where they simplify our actual pipeline.
+
+![Model lifecycle: development, final refit, live scoring and quarterly retraining](illustrations/model_lifecycle_timeline.png)
+
+*Model lifecycle.*
+- **Development:** fit on training snapshots, tune on validation, score the test months once. Each step is separated by a 60-day gap, because labels take 60 days to arrive.
+- **Final refit:** once the design is fixed, retrain on train + validation so the deployed model is as fresh as possible.
+- **Live scoring:** score every month; each run's answers only arrive about two months later.
+- **Quarterly retraining:** a rolling window of recent snapshots, with hyperparameters kept frozen.
+
+*Notes:*
+- The development row shows one possible layout: train Apr–Jun, validate Aug, test Oct–Nov. The split was still being decided when this was drawn.
+- The final refit needs its own calibration step. Isotonic calibration fitted on validation cannot be reused once validation is part of training.
+
+![Production schedule: monthly scoring, delayed holdout checks, scheduled and triggered retraining](illustrations/production_schedule.png)
+
+*A year in production.*
+- **Every day:** ingest events and run data-quality checks.
+- **On the 1st of each month:** batch-score everyone due for renewal.
+- **About two months later:** check precision, lift and calibration on an untreated holdout, once that month's answers are known.
+- **Every quarter:** retrain, with a new calibrator.
+- **After a known event,** such as a price rise: run an extra calibration check, and retrain early if the model has drifted.
+- **Once a year:** re-tune the hyperparameters.
+
+This matches research D22 (quarterly plus triggered retraining; real performance only measurable once labels mature).
+
+*Note:* the price rise is shown in June as an example. In our synthetic data it takes effect on 1 May.
+
+![Anatomy of one snapshot: 90 days of features before the date, the label window after it, and stacked monthly tables](illustrations/snapshot_anatomy.png)
+
+*One snapshot (1 June).*
+- **Features:** use only the 90 days before the snapshot date.
+- **Label:** asks whether a subscription that expires in the next 30 days is renewed.
+- **Confirmation:** the answer is confirmed up to 30 days after that.
+- **The table:** each snapshot is one row per renewal-due subscriber. The training set stacks several monthly tables.
+
+*Notes:*
+- The exact label rule is: the term expires in (Jun 1, Jul 1], and there is no renewal within 30 days of *that subscriber's own* expiry. "By Jul 31" is the latest possible date, for a term expiring on Jul 1.
+- In our features the trend is a difference in active days (last 28 days minus the 28 before), not a percentage.
+- The example rows are made up.
+
+## Split and calibration chosen differently from the AI's recommendations — 2026-12-02 21:29
+- **AI proposed:**
+  - **Split:** train Apr–May | validate Jul–Aug | test Oct–Nov.
+  - **Calibration:** Platt scaling, a simple 2-number correction.
+  - **Calibration, second round:** when the split changed, a switch to Platt.
+- **Problem:** The recommended split kept more validation data (893 lapses) but left the model with less to learn from and further out of date. Platt can't fix unusual shapes of miscalibration. The AI had argued mostly for safety, not for what the model needs to be useful.
+- **Correction:**
+  - **Split:** I chose train Apr–Jun | validate Aug | test Oct–Nov, for 45% more training data and a fresher model.
+  - **Calibration:** I first chose isotonic regression. When the smaller validation set made isotonic riskier, I chose to fit both and compare them rather than switch.
+  - **The AI's follow-up:** it pointed out that comparing on the same rows used for fitting would almost always favour isotonic, and suggested 5-fold cross-fitting within August. I accepted that.
+- **How it was caught:** My review (answered the option questions with non-recommended options).
+
+## Logistic regression inputs were hand-picked with no tuning — 2026-12-02 21:29
+- **AI proposed:** A logistic regression baseline with a fixed, hand-picked list of 8 inputs. The other options offered were also fixed lists (5 engagement-only inputs, or all 34). None of them chose inputs from the data or tuned the model.
+- **Problem:** A fixed list with default settings may undersell what a simple straight-line model can do, which makes LightGBM look better than it is. The question of which inputs work best, and in what form, was never asked.
+- **Correction:** I asked whether we could tune which inputs the regression uses, and how they work best. The AI then set out three kinds of tuning:
+  - **Which inputs:** a lasso (L1) penalty picks them from all 34.
+  - **How strongly:** the L2 penalty strength is chosen on validation.
+  - **In what shape:** skewed counts are log-transformed.
+
+  I chose the 8 fixed inputs with log-transformed counts and the L2 strength tuned on validation. A lasso-chosen list would be unstable with only 455 validation lapses (decision log: *Logistic regression baseline*).
+- **How it was caught:** My review (I questioned the option list before answering).
