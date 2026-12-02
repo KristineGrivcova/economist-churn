@@ -41,7 +41,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | 0 | Pre-work (outside the box) | — | — | 3 / 3 | ✅ **PHASE COMPLETE** |
 | 1 | Synthetic dataset + content layer | 0:50 | 0:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:07) |
 | 2 | Snapshots, labels, features, leakage test | 1:00 | 1:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:30) |
-| 3 | EDA + engaged-subscriber definition | 0:35 | 2:25 | 0 / 3 | ⬜ NOT STARTED |
+| 3 | EDA + engaged-subscriber definition | 0:35 | 2:25 | 3 / 3 | ✅ **PHASE COMPLETE** (took 1:00) |
 | 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 0 / 9 | ⬜ NOT STARTED |
 | 5 | Drivers + confounding demo | 0:35 | 4:15 | 0 / 5 | ⬜ NOT STARTED |
 | 6 | Content features comparison | — | — | — | ✂️ **CUT** (README note) |
@@ -49,7 +49,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | — | Buffer | 1:00 | 5:30 | — | — |
 | W | Write-up (outside the box) | — | — | 0 / 4 | ⬜ NOT STARTED |
 
-**Clock used:** 4:37 / 6:00. Phase 1 ran 1:17 over budget and Phase 2 1:30 over. **1:23 remains**; Phases 3–7 need 2:40 as planned, so the plan is **1:17 short** (the 1:00 buffer is gone). Cuts must be decided at Phase 3's `/start-phase`; see the cut order.
+**Clock used:** 5:37 / 6:00. Phase 1 ran 1:17 over budget, Phase 2 1:30 over and Phase 3 0:25 over. **0:23 remains**; Phases 4, 5 and 7 need 2:05 as planned. Decided at Phase 3: no further cuts; finish properly past the cap and disclose the overrun in the README with the time log (decision log: *No further cuts*).
 
 **How each phase runs:**
 1. `/start-phase` asks the phase's decisions.
@@ -108,7 +108,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 **If behind:** use the synthetic catalogue only for now. Wire up the real headlines in the buffer.
 
-> **Phase complete:** ✅ clock 2:07 (15:17–17:24, budget 0:50) · commit `d53f2ff`
+> **Phase complete:** ✅ clock 2:07 (budget 0:50) · commit `d53f2ff`
 
 ---
 
@@ -145,23 +145,24 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 **If behind:** this phase is never cut. Take the time from Phase 3 (one engaged definition only).
 
-> **Phase complete:** ✅ clock 2:30 (18:20–09:49 next day with breaks; 150 active minutes as reported, budget 1:00) · commit `e605530`
+> **Phase complete:** ✅ clock 2:30 (150 active minutes as reported, budget 1:00) · commit `e605530`
 
 ---
 
-## ⬜ Phase 3: EDA + engaged definition (0:35) · checkpoint at 2:25 · NOT STARTED
+## ✅ Phase 3: EDA + engaged definition (0:35) · checkpoint at 2:25 · PHASE COMPLETE
 **Decisions to ask**
-- ⬜ candidate engaged definitions
-- ⬜ which definition to adopt
+- ✅ candidate engaged definitions (≥4 / ≥8 / ≥12 days, tiers)
+- ✅ which definition to adopt (≥8 of the last 28 days)
+- ✅ EDA scope (compact), EDA months (Apr–Sep, test months unseen), CI method (bootstrap), cuts (none)
 
-**Tasks (0 / 3)**
-1. ⬜ `features.py: engaged_flag(df, rule)`
-2. ⬜ `evaluate.py: rate_with_ci(y, groups, n_boot, seed)`: lapse rate per group with a bootstrap CI.
-3. ⬜ `notebooks/01_eda.ipynb`: stayers vs lapsers; churn by month (showing the price-rise step); churn by definition with CIs and month-to-month stability.
+**Tasks (3 / 3)**
+1. ✅ `features.py: engaged_flag(table, min_days=8)` (a day count instead of a general rule)
+2. ✅ `evaluate.py: bootstrap_ci` (reused in Phase 4) and `rate_with_ci(y, groups, n_boot, seed)`: lapse rate per group with a bootstrap CI.
+3. ✅ `notebooks/01_eda.ipynb` with logic in `eda.py`: stayers vs lapsers; section mix; lapse by active days; churn by month (showing the price-rise step); churn by definition with CIs and month-to-month stability; engaged gap by plan; written conclusion. Re-run with `make eda`.
 
 **Checkpoint 3 exit criteria**
-- ⬜ one engaged definition is chosen, with a CI and stability shown
-- ⬜ figures are saved to `docs/figures/`
+- ✅ one engaged definition is chosen, with a CI and stability shown
+- ✅ figures are saved to `docs/figures/`
 
 **If behind:** one definition and one comparison plot.
 

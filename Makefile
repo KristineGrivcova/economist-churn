@@ -16,7 +16,7 @@ SETUP_STAMP = $(VENV)/.installed
 endif
 PY = PYTHONPATH=src $(PYTHON)
 
-.PHONY: all setup data snapshots features train evaluate test check review clean
+.PHONY: all setup data snapshots eda features train evaluate test check review clean
 
 all: setup data snapshots train evaluate
 
@@ -38,6 +38,10 @@ data: setup
 
 snapshots: setup
 	$(PY) -m churn.snapshots --data data/processed --out data/snapshots
+
+# engagement EDA: re-runs the notebook in place and saves figures to docs/figures/ (needs snapshots)
+eda: setup
+	$(PY) -m jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb
 
 train: setup
 	$(PY) src/train.py

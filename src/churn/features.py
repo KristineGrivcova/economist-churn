@@ -288,3 +288,21 @@ def get_xy(table):
     X = table[FEATURE_COLUMNS].copy()
     y = table[LABEL_COLUMN].copy()
     return X, y
+
+
+# ---------------------------------------------------------------------------
+# Engaged subscriber (product definition, D7)
+# ---------------------------------------------------------------------------
+ENGAGED_MIN_ACTIVE_DAYS = 8   # engaged = active on at least 8 of the last 28 days
+
+
+def engaged_flag(table, min_days=ENGAGED_MIN_ACTIVE_DAYS):
+    """Mark each row as engaged (True) or not (False).
+
+    Engaged = active on at least `min_days` of the 28 days before the snapshot. It reads
+    active_days_28d, which already counts only days strictly before snapshot_date.
+    This is a definition for the product team, not a model input, so it is not in
+    FEATURE_COLUMNS. `min_days` can be changed to compare other thresholds in the EDA.
+    """
+    engaged = table["active_days_28d"] >= min_days
+    return engaged.rename("engaged")

@@ -274,3 +274,38 @@ Entries are added with `/log-decision`. Newest at the bottom.
 - **Why:** Lapse falls smoothly with active days (no knee), so the threshold is a product choice. 8 matches the ~8 days/month benchmark, splits the base 49/51, is stable month to month (46–52%), and separates lapse 2.1% vs 5.5%.
 - **Trade-offs / risks:** (From discussion: the numbers come from a rough scratchpad analysis, to be rebuilt in Phase 3 on the real snapshot table; the ~8 days benchmark is a lower-quality industry source, used as a reference point, not evidence. Engaged readers lapsing less is an association, not proof that more reading keeps people.)
 - **Revisit if:** (From discussion: the Phase 3 numbers on the real snapshot table differ clearly from these.)
+
+## Phase 3 EDA scope — 2026-12-02 14:27
+- **Decision:** Compact EDA: renewers vs lapsers summary table, lapse by active days, lapse by month, and the definition table with ≥4 and ≥12 as comparison rows.
+- **Alternatives considered:** Minimum (only the ≥8 definition and the lapse-by-month chart); full (one chart per engagement feature).
+- **Why:** It shows the alternatives weighed without taking time from the model phase.
+- **Trade-offs / risks:** Not stated.
+- **Revisit if:** Not stated.
+
+## EDA months — 2026-12-02 14:27
+- **Decision:** Phase 3 EDA uses snapshots Apr–Sep only; the test months (Oct–Nov) stay unseen.
+- **Alternatives considered:** All months (Apr–Nov); training months only (Apr–May).
+- **Why:** Looking at the test months before testing would mean the test set is no longer untouched.
+- **Trade-offs / risks:** Not stated.
+- **Revisit if:** Not stated.
+
+## Confidence interval method — 2026-12-02 14:27
+- **Decision:** Confidence intervals (the likely range around a number) by bootstrap: 1,000 resamples with a fixed seed, via `rate_with_ci` in `evaluate.py`.
+- **Alternatives considered:** Wilson formula (a standard formula for the range around a percentage).
+- **Why:** It is easy to explain, and the same helper is reused for Phase 4 evaluation.
+- **Trade-offs / risks:** Not stated.
+- **Revisit if:** Not stated.
+
+## No further cuts — 2026-12-02 14:27
+- **Decision:** No further cuts: keep the logistic baseline, model tuning and the full churn-eval evaluation. Finish properly past the 6-hour cap and disclose the overrun in the README with the time log.
+- **Alternatives considered:** Drop the logistic baseline; no model tuning; lighter evaluation (one figure, segments for plan only).
+- **Why:** A complete, honestly timed submission is preferred over trimming deliverables.
+- **Trade-offs / risks:** (From discussion: the minimum was already ~95 min against ~83 min left, and the kept items add ~35 min, so expect roughly 45–60 min over the cap, more if phases keep running over.)
+- **Revisit if:** Not stated.
+
+## Phase 3 notebook completed against the brief — 2026-12-02 16:18
+- **Decision:** Fill four gaps in the Phase 3 notebook: a written conclusion (what healthy engagement looks like, and the ≥8-day definition in words), a section-mix table, the engaged gap by plan, and a `make eda` target (kept out of `make all`).
+- **Alternatives considered:** Written conclusion only (the one item the brief strictly needs).
+- **Why:** The brief asks for a proposed definition and what healthy engagement looks like, and lists sections/topics as engagement data; the plan split shows the gap is not just monthly vs annual.
+- **Trade-offs / risks:** (From discussion: the conclusion's numbers are typed in by hand, so they don't update if the data changes; they match the seed-42 run.)
+- **Revisit if:** Not stated.
