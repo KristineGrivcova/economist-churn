@@ -166,7 +166,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 **If behind:** one definition and one comparison plot.
 
-> **Phase complete:** ⬜ clock ___ · commit ___
+> **Phase complete:** ✅ clock 1:00 (60 active minutes as reported, budget 0:35) · commit `614bd52`
 
 ---
 
