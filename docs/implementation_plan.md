@@ -1,6 +1,6 @@
 # Implementation plan: Economist subscriber churn prototype (6-hour cap)
 
-Task-level tracker for the build. The overview, workflow and `/start-phase` prompts are in `docs/plan.md`. Phase numbers match it (Phase 6, the content comparison, was cut).
+Task-level tracker for the build. The overview, workflow and `/start-phase` prompts are in `docs/plan.md`. Phase numbers match it. Phase 6, the content comparison, was cut at the start and restored on 2026-12-03; the full EDA (Phase 3b) was added on the same day.
 
 ## Context
 Build, inside 6 hours of implementation time, a reproducible pipeline that goes:
@@ -42,14 +42,17 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | 1 | Synthetic dataset + content layer | 0:50 | 0:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:07) |
 | 2 | Snapshots, labels, features, leakage test | 1:00 | 1:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:30) |
 | 3 | EDA + engaged-subscriber definition | 0:35 | 2:25 | 3 / 3 | ✅ **PHASE COMPLETE** (took 1:00) |
+| 3b | Full EDA: one chart per engagement feature (added 2026-12-03) | ~0:30 | — | 0 / 3 | ⬜ NOT STARTED |
 | 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 9 / 9 | ✅ **PHASE COMPLETE** (commit 12b684d; time not yet logged) |
 | 5 | Drivers + confounding demo | 0:35 | 4:15 | 6 / 6 | ✅ **PHASE COMPLETE** (commit d0fd1c7; time not yet logged) |
-| 6 | Content features comparison | — | — | — | ✂️ **CUT** (README note) |
+| 6 | Content features comparison (restored 2026-12-03) | ~1:00 | — | 0 / 6 | ⬜ NOT STARTED |
 | 7 | Clean-room reproducibility | 0:15 | 4:30 | 0 / 3 | ⬜ NOT STARTED |
 | — | Buffer | 1:00 | 5:30 | — | — |
 | W | Write-up (outside the box) | — | — | 0 / 4 | ⬜ NOT STARTED |
 
 **Clock used:** 5:37 / 6:00. Phase 1 ran 1:17 over budget, Phase 2 1:30 over and Phase 3 0:25 over. **0:23 remains**; Phases 4, 5 and 7 need 2:05 as planned. Decided at Phase 3: no further cuts; finish properly past the cap and disclose the overrun in the README with the time log (decision log: *No further cuts*).
+
+**Scope added 2026-12-03:** the full EDA (Phase 3b) and the full content comparison (Phase 6) are back in. Nothing is cut now. Order: Phase 3b → Phase 6 → Phase 7, so the clean-room check runs last and covers everything. All of this is past the 6-hour cap and goes in the README with the time log.
 
 **How each phase runs:**
 1. `/start-phase` asks the phase's decisions.
@@ -170,6 +173,30 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 ---
 
+## ⬜ Phase 3b: Full EDA (~0:30) · NOT STARTED
+Added 2026-12-03: the "full" EDA option from the Phase 3 EDA scope decision (one chart per engagement feature), replacing the compact scope chosen then.
+
+**Decisions to ask**
+- ⬜ which engagement features get a chart (reading days and articles 7/28/90, days since last read, 28-day trend, sections read, newsletter, podcast, app share, section shares)
+- ⬜ months: keep Apr–Sep only (as in Phase 3), or include the test months now that test has been scored
+- ⬜ how to group each feature's values (equal-size groups or fixed cut points)
+- ⬜ one figure with small panels, or one figure per feature
+- ⬜ how section shares are shown (aggregate only, never as views; CLAUDE.md privacy rule)
+
+**Tasks (0 / 3)**
+1. ⬜ `eda.py`: one function giving the lapse rate per group of a feature's values, with a 95% bootstrap range (reuses `rate_with_ci`).
+2. ⬜ `notebooks/01_eda.ipynb`: one chart per engagement feature; figures to `docs/figures/`; the written conclusion updated. Re-run with `make eda`.
+3. ⬜ Tests for the new function; fix `make eda` to run in the project environment (same kernel fix as `make explain`).
+
+**Checkpoint 3b exit criteria**
+- ⬜ every engagement feature has a chart with uncertainty shown
+- ⬜ wording describes associations only
+- ⬜ `make eda` runs in the project environment
+
+> **Phase complete:** ⬜ clock ___ · commit ___
+
+---
+
 ## ✅ Phase 4: Split, baselines, model, evaluation (1:15) · checkpoint at 3:40 · PHASE COMPLETE
 **Decisions to ask**
 - ✅ final split months
@@ -239,9 +266,37 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 ---
 
-## ✂️ Phase 6: Content features comparison · CUT
-Cut before starting (logged decision: content/LLM feature scope). The model uses coarse section
-shares only; constraint 4 is answered as a README note. See `docs/plan.md`.
+## ⬜ Phase 6: Content features comparison (~1:00) · NOT STARTED
+Restored 2026-12-03 in full. It was cut before starting (decision log: *Content/LLM feature scope*). The full version follows the original `docs/plan.md` prompt and research note D17: compare the current section-share features with section shares + headline embeddings. The recommended model stays the logistic regression with section shares unless the pre-agreed rule below is met.
+
+**Known before starting (to state in the results)**
+- The generator was built so that only reading regularity and volume carry signal, not what people read (Phase 1 decision). Embeddings are expected to add little or nothing; the comparison shows the *method*, not a real-world finding (D17).
+- The catalogue is the News Category Dataset (headlines only; descriptions and authors are dropped), not MIND. Without `data/raw/news/` the synthetic catalogue has placeholder headlines, so embeddings carry no meaning there.
+- Test has already been scored once (Phase 4). Scoring a new model on test is a second look at it.
+- CLAUDE.md allows reading behaviour in the model only at coarse section level. Headline embeddings go beyond that, so this phase needs that rule settled first.
+
+**Decisions to ask**
+- ⬜ privacy: how embeddings fit with the coarse-section rule (e.g. comparison model only, never the recommended model; privacy review written down)
+- ⬜ which rows decide the comparison: validation (Aug) or test (Oct–Nov, already seen once)
+- ⬜ which model gets the extra features: LightGBM (as in D17), the logistic regression, or both
+- ⬜ embedding model and text (all-MiniLM-L6-v2 on headlines, as in D17) and how many PCA components (D17 suggests 16)
+- ⬜ new dependency and download: pin `sentence-transformers`; what happens without the news file or without internet
+- ⬜ whether `make content` joins `make all`
+
+**Tasks (0 / 6)**
+1. ⬜ `content.py`: embed each catalogue headline once (fixed model version, seed); cache the vectors under `data/` (never committed).
+2. ⬜ `features.py`: average the embeddings of each subscriber's reads in the 90 days strictly before snapshot_date; PCA fitted on training rows only. Leakage test extended to the new columns.
+3. ⬜ `model.py` / `train.py`: fit the chosen model with section shares + embedding components, same split, settings and seed as Phase 4. The frozen Phase 4 models are not changed.
+4. ⬜ `churn-eval` comparison: paired bootstrap, shares vs shares + embeddings. Pre-agreed rule: adopt embeddings only if PR-AUC improves by ≥ 0.01 with a range that excludes zero, **and** the privacy review passes.
+5. ⬜ Privacy note: what the embeddings could reveal and why they stay out of individual reasons; no per-subscriber topic or view labels anywhere.
+6. ⬜ Notebook section or `notebooks/03_content.ipynb` + figure to `docs/figures/`; `make content` target; tests; `docs/data_sources.md` credits the embedding model and its licence.
+
+**Checkpoint 6 exit criteria**
+- ⬜ the comparison table with paired ranges is produced by `make content` (or `make all`)
+- ⬜ the pre-agreed rule is applied as written, whatever the result
+- ⬜ leakage test passes with the new columns; no embeddings in individual reasons
+
+> **Phase complete:** ⬜ clock ___ · commit ___
 
 ---
 
@@ -261,7 +316,7 @@ shares only; constraint 4 is answered as a README note. See `docs/plan.md`.
 ---
 
 ## ⬜ Write-up (outside the time box) · NOT STARTED
-1. ⬜ README sections, including the content/LLM note and risk→uplift/experiment design
+1. ⬜ README sections, including the content comparison result (Phase 6), the LLM note and risk→uplift/experiment design
 2. ⬜ `docs/product_summary.md` (one page)
 3. ⬜ stats-reviewer pass on all written claims
 4. ⬜ final fresh-clone run; secret scan; no data files committed
@@ -270,10 +325,16 @@ shares only; constraint 4 is answered as a README note. See `docs/plan.md`.
 
 ---
 
-## Cut order (summary)
-1. ~~Phase 5 down to global SHAP + the confounding demo.~~ Not used: Phase 5 is built in full (decided 2026-12-02).
-2. ✂️ Phase 3 down to one engaged definition with a CI.
-3. ✂️ Drop the logistic baseline (keep the recency rule).
+## Cuts (summary, revised 2026-12-03)
+**Nothing is cut.** The original cut order was never used:
+1. ~~Phase 5 down to global SHAP + the confounding demo.~~ Not used: Phase 5 was built in full (2026-12-02).
+2. ~~Phase 3 down to one engaged definition with a CI.~~ Not used: Phase 3 kept the definition comparison, and the full EDA is now added as Phase 3b (2026-12-03).
+3. ~~Drop the logistic baseline (keep the recency rule).~~ Not used: kept (decision log: *No further cuts*), and it became the recommended model.
+
+**Cuts that were made and later reversed:**
+- Phase 6 content comparison: cut before starting (2026-12-01), restored in full (2026-12-03).
+- LightGBM SHAP in Phase 5: cut at start-phase (2026-12-02 23:28), reversed five minutes later.
+- Phase 3 compact EDA scope (2026-12-02): replaced by the full EDA in Phase 3b (2026-12-03).
 
 **Never cut:** leakage test, baseline, two-gap time split, calibration, bootstrap CIs, `make all`.
 
@@ -281,6 +342,7 @@ shares only; constraint 4 is answered as a README note. See `docs/plan.md`.
 - `make clean && make all` completes from a fresh clone, with and without the Kaggle file.
 - `make test` passes: generate, snapshots, no-leakage, split gaps, evaluate.
 - churn-eval table for recency rule vs logistic regression vs LightGBM, with CIs.
+- churn-eval paired comparison: section shares vs section shares + headline embeddings (Phase 6).
 - leakage-reviewer report in `docs/reviews/`; stats-reviewer findings addressed or noted.
 
 ## Next step after approval

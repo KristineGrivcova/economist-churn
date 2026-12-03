@@ -541,3 +541,17 @@ Entries are added with `/log-decision`. Newest at the bottom.
 - **Why:** The AI made these while implementing the agreed decisions.
 - **Trade-offs / risks:** (From discussion: made by the AI without asking, logged so they are on record. The kernel step fixes a real problem: Jupyter's default "python3" kernel and `python -m jupyter nbconvert` both pointed to Anaconda's Python 3.11, not the pinned project environment. `make eda` still has this problem; it works only because Anaconda has pandas and matplotlib.)
 - **Revisit if:** Not stated.
+
+## Full EDA added (Phase 3b)
+- **Decision:** Do the full EDA: one chart per engagement feature. This replaces the compact scope chosen in "Phase 3 EDA scope" (2026-12-02 14:27) and is added as Phase 3b.
+- **Alternatives considered:** Keep the compact EDA (renewers vs lapsers table, lapse by active days, lapse by month, definition table); the minimum (≥8 definition and lapse by month only).
+- **Why:** Not stated.
+- **Trade-offs / risks:** About 30 more minutes, past the 6-hour cap; disclosed in the README with the time log. (From discussion: the details are asked at Phase 3b start-phase: which features, which months (Apr–Sep as before, or include the test months now that test has been scored), how values are grouped, and how section shares are shown, which must be aggregate only, never as views. The `make eda` kernel fix is folded in.)
+- **Revisit if:** Not stated.
+
+## Phase 6 content comparison restored in full
+- **Decision:** Bring back the full Phase 6: compare section-share features against section shares + headline embeddings (all-MiniLM-L6-v2, averaged over each subscriber's last 90 days of reading, PCA fitted on training rows only), with churn-eval's paired bootstrap. The pre-agreed rule stays: adopt embeddings only if PR-AUC improves by ≥ 0.01 with a range excluding zero, and a privacy review passes. Reverses "Content/LLM feature scope" (2026-12-01 15:03).
+- **Alternatives considered:** Keep the cut, with a README note only (the 2026-12-01 decision).
+- **Why:** Not stated.
+- **Trade-offs / risks:** About 1 hour more, past the 6-hour cap. (From discussion: the generator gives signal only to reading regularity and volume, not to what people read, so embeddings will most likely add nothing and the comparison shows the method, not a real finding. Test has already been scored once, so comparing on test is a second look. Headline embeddings go beyond the CLAUDE.md coarse-section privacy rule, which must be settled at start-phase. Needs a new package, `sentence-transformers`, and a one-time model download, which affects `make all` without internet or without the news file.)
+- **Revisit if:** Not stated.
