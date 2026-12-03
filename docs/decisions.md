@@ -555,3 +555,52 @@ Entries are added with `/log-decision`. Newest at the bottom.
 - **Why:** Not stated.
 - **Trade-offs / risks:** About 1 hour more, past the 6-hour cap. (From discussion: the generator gives signal only to reading regularity and volume, not to what people read, so embeddings will most likely add nothing and the comparison shows the method, not a real finding. Test has already been scored once, so comparing on test is a second look. Headline embeddings go beyond the CLAUDE.md coarse-section privacy rule, which must be settled at start-phase. Needs a new package, `sentence-transformers`, and a one-time model download, which affects `make all` without internet or without the news file.)
 - **Revisit if:** Not stated.
+
+## Phase 3b features: all 23
+- **Decision:** Phase 3b charts all 23 engagement features (corrected from 22, a miscount in the decision question): reading days, articles, newsletter opens and podcast listens over 7, 28 and 90 days; days since last read; the 28-day trend; sections read; app share; and the 7 section shares.
+- **Alternatives considered:** One window per measure (28-day counts, about 15 charts); all except section shares.
+- **Why:** The complete view; every one is a model input.
+- **Trade-offs / risks:** Many charts, and the 7/28/90-day versions mostly tell the same story, so they count as one signal, not three. (From discussion: with 22 charts some patterns will be chance, so every chart shows its likely range.)
+- **Revisit if:** Not stated.
+
+## Phase 3b months: April–September only
+- **Decision:** Phase 3b uses April–September snapshots only (75,920 rows, 2,957 lapses, 3.9%).
+- **Alternatives considered:** All months April–November (100,791 rows).
+- **Why:** The new charts sit consistently next to the Phase 3 charts, and the test months stay out of exploration.
+- **Trade-offs / risks:** About a quarter fewer rows, so slightly wider likely ranges. (From discussion: test has been scored once and the models are frozen.)
+- **Revisit if:** Not stated.
+
+## Phase 3b grouping: equal-size groups
+- **Decision:** Each feature's values are split into up to 8 equal-size groups; a value shared by many rows, such as zero, becomes its own group.
+- **Alternatives considered:** Hand-picked round cut points for each feature.
+- **Why:** Automatic and consistent with the Phase 5 risk charts, and every group has enough rows.
+- **Trade-offs / risks:** Cut points can look odd (e.g. "13–19 articles"). (From discussion: many features are mostly zero, e.g. 68% of rows have no podcast listens in 28 days.)
+- **Revisit if:** Not stated.
+
+## Phase 3b layout: four themed figures
+- **Decision:** Four figures: reading volume (days and articles); newsletter and podcast; recency, trend, sections read and app share; section shares. Panels in one figure share a y-scale.
+- **Alternatives considered:** One big figure on one scale; one figure per feature.
+- **Why:** Within a theme you can see which feature has the biggest gap, and each figure fits the README.
+- **Trade-offs / risks:** A feature with a large range can squash the others in its figure.
+- **Revisit if:** Not stated.
+
+## Phase 3b plan mix: all rows plus a monthly-only check
+- **Decision:** Charts use all rows. For the features with the biggest gaps, a table checks whether the gap also holds among monthly subscribers alone.
+- **Alternatives considered:** Monthly subscribers only; every chart split by plan.
+- **Why:** Simple charts, with a check where it matters.
+- **Trade-offs / risks:** The check covers only a few features. (From discussion: annual subscribers lapse at about 22% vs about 3% monthly but are only 3–4% of rows, so a feature that differs by plan can show a gap that partly comes from plan; monthly-only would drop the highest-risk group, and per-plan lines for annual would have very wide ranges. The AI suggested checking the 5 features with the biggest gap between their highest- and lowest-lapse group.)
+- **Revisit if:** Not stated.
+
+## make eda joins make all
+- **Decision:** `make eda` becomes part of `make all`, and runs the notebook in the project environment (same kernel fix as `make explain`).
+- **Alternatives considered:** Keep `make eda` separate.
+- **Why:** One command reproduces every figure in the repo, including the EDA.
+- **Trade-offs / risks:** `make all` takes a little longer (likely under a minute). (From discussion: kept separate, the EDA figures could drift from the data and the Phase 7 clean-room check would not cover them.)
+- **Revisit if:** Not stated.
+
+## Phase 3b small value groups merged
+- **Decision:** Any value group with under 1% of rows (about 760 rows, about 30 lapses at the 3.9% base rate) joins its smaller neighbour.
+- **Alternatives considered:** Merge only groups under 200 rows (the Phase 4 small-segment flag); keep every group but mark small ones with a hollow marker.
+- **Why:** Every point on every chart is trustworthy; matches the Phase 4 rule that segments with fewer than 30 lapses are unreliable.
+- **Trade-offs / risks:** The extreme ends get folded in (newsletter opens in 7 days becomes "4–7"; sections read becomes "0–1"). (From discussion: without merging, "7 newsletter opens in 7 days" had 9 rows and 0 lapses, which would show 0% lapse with a range of 0–0%; a 200-row cut would leave groups with only about 8–27 lapses. After merging, every group has at least 1,104 rows and each feature has 5–8 groups.)
+- **Revisit if:** Not stated.

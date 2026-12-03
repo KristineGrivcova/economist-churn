@@ -42,7 +42,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | 1 | Synthetic dataset + content layer | 0:50 | 0:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:07) |
 | 2 | Snapshots, labels, features, leakage test | 1:00 | 1:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:30) |
 | 3 | EDA + engaged-subscriber definition | 0:35 | 2:25 | 3 / 3 | ✅ **PHASE COMPLETE** (took 1:00) |
-| 3b | Full EDA: one chart per engagement feature (added 2026-12-03) | ~0:30 | — | 0 / 3 | ⬜ NOT STARTED |
+| 3b | Full EDA: one chart per engagement feature (added 2026-12-03) | ~0:35 | — | 3 / 3 | 🟡 BUILT, NOT YET COMMITTED |
 | 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 9 / 9 | ✅ **PHASE COMPLETE** (commit 12b684d; time not yet logged) |
 | 5 | Drivers + confounding demo | 0:35 | 4:15 | 6 / 6 | ✅ **PHASE COMPLETE** (commit d0fd1c7; time not yet logged) |
 | 6 | Content features comparison (restored 2026-12-03) | ~1:00 | — | 0 / 6 | ⬜ NOT STARTED |
@@ -173,25 +173,28 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 ---
 
-## ⬜ Phase 3b: Full EDA (~0:30) · NOT STARTED
+## ✅ Phase 3b: Full EDA (~0:35) · BUILT, NOT YET COMMITTED
 Added 2026-12-03: the "full" EDA option from the Phase 3 EDA scope decision (one chart per engagement feature), replacing the compact scope chosen then.
 
-**Decisions to ask**
-- ⬜ which engagement features get a chart (reading days and articles 7/28/90, days since last read, 28-day trend, sections read, newsletter, podcast, app share, section shares)
-- ⬜ months: keep Apr–Sep only (as in Phase 3), or include the test months now that test has been scored
-- ⬜ how to group each feature's values (equal-size groups or fixed cut points)
-- ⬜ one figure with small panels, or one figure per feature
-- ⬜ how section shares are shown (aggregate only, never as views; CLAUDE.md privacy rule)
+**Decisions (logged 2026-12-03)**
+- ✅ features: all 23 engagement features (7/28/90-day counts, days since last read, trend, sections read, app share, 7 section shares)
+- ✅ months: April–September only (75,920 rows, 2,957 lapses, 3.9%), as in Phase 3
+- ✅ grouping: up to 8 equal-size groups; a value shared by many rows (e.g. zero) is its own group
+- ✅ layout: four themed figures (reading volume; newsletter and podcast; recency, trend, sections read, app share; section shares), one y-scale per figure
+- ✅ section shares: group lapse rates only, never for individuals or as views (CLAUDE.md privacy rule)
+- ✅ plan mix: all rows, plus a monthly-only check for the 5 features with the biggest gap
+- ✅ `make eda` joins `make all`
+- ✅ small groups: any group with under 1% of rows (about 760 rows, ~30 lapses) joins its smaller neighbour (decided during task 1)
 
-**Tasks (0 / 3)**
-1. ⬜ `eda.py`: one function giving the lapse rate per group of a feature's values, with a 95% bootstrap range (reuses `rate_with_ci`).
-2. ⬜ `notebooks/01_eda.ipynb`: one chart per engagement feature; figures to `docs/figures/`; the written conclusion updated. Re-run with `make eda`.
-3. ⬜ Tests for the new function; fix `make eda` to run in the project environment (same kernel fix as `make explain`).
+**Tasks (3 / 3)**
+1. ✅ `eda.py`: `ENGAGEMENT_THEMES` / `ENGAGEMENT_FEATURES` (23 features, 4 themes), `value_groups` (up to 8 equal-size groups; a value held by ≥ 1 in 8 rows is its own group; groups under 1% of rows merged; error if ranges overlap), `lapse_by_feature` / `lapse_by_all_features` (95% bootstrap range, reuses `rate_with_ci`), `feature_gaps`, `monthly_plan_check` (same groups, monthly rows only). 8 new tests; `make check` 106 pass. *(Result on Apr–Sep: every group ≥ 1,104 rows, 5–8 groups per feature, ~12 s for all 23. Biggest gaps: active days 28d and articles 28d 8.4% → 0.9–1.0%; days since last read 2.4% → 8.9%; active days 7d; articles 7d. All five keep most of their gap among monthly subscribers alone (e.g. active days 28d 7.1% → 0.7%).)*
+2. ✅ `notebooks/01_eda.ipynb` section 6 (6a–6f): four themed figures (`eda_lapse_reading_volume`, `eda_lapse_newsletter_podcast`, `eda_lapse_recency_breadth`, `eda_lapse_section_shares`), each titled with its finding; gap ranking; monthly-only check; zero-share check (`eda.py: zero_share_check`, added because zero shares looked risky: zero-share readers read a median of 8–48 articles in 90 days vs 62–75, and within reading-volume quarters the gap shrinks from 0.9–3.2 to 0.1–1.5 points). Labels ">0-0.02" and "-16 to -4". Intro and written conclusion updated. 10 new tests in total; `make check` 108 pass. *(Notebook ~20 s.)*
+3. ✅ Tests (10 new in `tests/test_eda.py`, written with tasks 1–2); `make eda` runs in the project environment (shared `REGISTER_KERNEL` / `RUN_NOTEBOOK` in the Makefile, used by `eda` and `explain`); `eda` joins `make all` after `snapshots`. *(`make clean && make all` from scratch: 4 min 37 s, exit 0; all 24 figures in `docs/figures/` byte-identical to before; frozen validation fingerprint unchanged; `make check` 108 pass.)*
 
 **Checkpoint 3b exit criteria**
-- ⬜ every engagement feature has a chart with uncertainty shown
-- ⬜ wording describes associations only
-- ⬜ `make eda` runs in the project environment
+- ✅ every engagement feature has a chart with uncertainty shown
+- ✅ wording describes associations only
+- ✅ `make eda` runs in the project environment
 
 > **Phase complete:** ⬜ clock ___ · commit ___
 

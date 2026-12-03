@@ -18,7 +18,7 @@ PY = PYTHONPATH=src $(PYTHON)
 
 .PHONY: all setup data snapshots eda features train evaluate explain test check review clean
 
-all: setup data snapshots train evaluate explain
+all: setup data snapshots eda train evaluate explain
 
 # create the environment and install the pinned requirements (re-runs if they change)
 setup: $(SETUP_STAMP)
@@ -39,9 +39,19 @@ data: setup
 snapshots: setup
 	$(PY) -m churn.snapshots --data data/processed --out data/snapshots
 
-# engagement EDA: re-runs the notebook in place and saves figures to docs/figures/ (needs snapshots)
+# Notebooks must run in this project's environment, not Jupyter's default "python3" kernel
+# (which can point to another Python), so a kernel for this environment is registered first.
+KERNEL = economist-churn
+REGISTER_KERNEL = $(PYTHON) -m ipykernel install --sys-prefix --name $(KERNEL) \
+	--display-name "Python (economist-churn)" > /dev/null
+RUN_NOTEBOOK = $(PY) -m nbconvert --to notebook --execute --inplace \
+	--ExecutePreprocessor.kernel_name=$(KERNEL) --ExecutePreprocessor.timeout=600
+
+# engagement EDA (Phases 3 and 3b): re-runs the notebook in place and saves figures to
+# docs/figures/ (needs snapshots)
 eda: setup
-	$(PY) -m jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb
+	$(REGISTER_KERNEL)
+	$(RUN_NOTEBOOK) notebooks/01_eda.ipynb
 
 # Test is scored once the models, settings and calibration are frozen (Phase 4, 2026-12-02).
 # train: a validation run freezes the top-5% cutoffs and a fingerprint of the validation
@@ -58,15 +68,9 @@ evaluate: setup
 	$(PY) -m churn.evaluate --split $(EVAL_SPLIT)
 
 # Phase 5 drivers and offer demo: re-runs the notebook in place, saves figures to docs/figures/.
-# The notebook must run in this project's environment, not Jupyter's default "python3" kernel
-# (which can point to another Python), so a kernel for this environment is registered first.
-KERNEL = economist-churn
-
 explain: setup
-	$(PYTHON) -m ipykernel install --sys-prefix --name $(KERNEL) --display-name "Python (economist-churn)" > /dev/null
-	$(PY) -m nbconvert --to notebook --execute --inplace \
-		--ExecutePreprocessor.kernel_name=$(KERNEL) --ExecutePreprocessor.timeout=600 \
-		notebooks/02_drivers.ipynb
+	$(REGISTER_KERNEL)
+	$(RUN_NOTEBOOK) notebooks/02_drivers.ipynb
 
 test: setup
 	$(PY) -m pytest -q
