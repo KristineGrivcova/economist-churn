@@ -22,6 +22,10 @@ make train       pipeline/training.py        TrainingPipeline.run("validate" | "
                        │
                        ▼
 make evaluate    evaluation/evaluator.py     Evaluator: churn-eval for every model, the same way
+
+make predict     pipeline/prediction.py      predict(): load the saved LightGBM + calibrator (no
+                 src/predict.py              refit), score one snapshot date, rank, flag top 5%,
+                                             grouped SHAP reasons → artifacts/predictions/
                        │
                        ▼
 make eda,        analysis/eda.py             notebooks call these and plot; figures go to
@@ -38,10 +42,11 @@ make content     pipeline/content.py         ContentComparison (offline only): C
 | `config.py` | Fixed definitions (seed, split dates, 60-day gap, 90-day look-back) and `PipelineConfig` (paths, seed, split). Defaults are overridden by SageMaker environment variables, and those by `--<setting>` flags. |
 | `data/` | Generator, snapshots and labels, features (`FeatureSet`), the article catalogue and embeddings, `TimeSplit`, and the `ChurnDataLoader`. |
 | `models/` | `ChurnModel` (base class), the two rules, `LogisticModel`, `LightGBMModel`, `Calibrator` and the registry. |
-| `pipeline/` | `TrainingPipeline` and `ContentComparison`: the defined sequences of steps. |
+| `pipeline/` | `TrainingPipeline`, `ContentComparison` and `predict` (batch prediction): the defined sequences of steps. |
 | `evaluation/` | `metrics.py` (pure calculations), `plots.py` and `Evaluator`. |
 | `analysis/` | EDA, drivers and the offer demo, and the content summaries. These are plain functions that notebooks call. |
 | `src/train.py` | Thin SageMaker-compatible entry point for `TrainingPipeline`. |
+| `src/predict.py` | Thin entry point for batch prediction (`pipeline/prediction.py`). |
 
 Classes give the structure, and the logic stays in small, tested functions that the
 classes call. There is one level of inheritance (`ChurnModel` and its subclasses).

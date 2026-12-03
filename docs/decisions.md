@@ -796,3 +796,16 @@ Entries are added with `/log-decision`. Newest at the bottom.
 - **Why:** The AI made these while implementing the agreed fixes.
 - **Trade-offs / risks:** (From discussion: made by the AI without asking, logged so they are on record. Predictions, metrics and every committed output stayed byte-identical; only `model_info.json` and the local freeze gained fields.)
 - **Revisit if:** Not stated.
+
+## Phase 7 clean-room setup — 2026-12-03
+- **Decision:**
+  - Phase 7 runs in a fresh clone with a new venv and no caches.
+  - Phase 7 re-creates the headline embeddings instead of reusing the cache.
+  - Phase 7 passes if all commands are green and `docs/checks/` files match the committed ones.
+- **Alternatives considered:** `make clean` in place; fresh clone plus the conda route. Reuse the cached embeddings. Every output byte-identical; commands succeed only.
+- **Why:**
+  - `make clean` in place keeps the venv and embedding cache and could hide missing files or packages.
+  - It proves the content result still rebuilds from the raw file after the 6b restructure.
+  - It catches silent result changes without failing on harmless image or notebook metadata.
+- **Trade-offs / risks:** (From discussion: the fresh clone adds ~10 min of install time; re-creating the embeddings adds ~10–15 min of CPU time and a one-off model download; the conda route is not tested; differences in figures and notebooks are not checked.)
+- **Revisit if:** Not stated.

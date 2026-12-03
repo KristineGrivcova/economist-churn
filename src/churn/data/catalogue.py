@@ -8,12 +8,15 @@ Every article is mapped to one of a few coarse sections. Only these coarse secti
 meant to reach the model; individual headlines are kept for documentation only.
 """
 
+import argparse
 import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from churn.config import add_config_arguments, config_from_args
 
 NEWS_FILE_NAME = "News_Category_Dataset_v3.json"
 SYNTHETIC_PREFIX = "SYNTHETIC_"   # category prefix of the placeholder catalogue
@@ -223,3 +226,20 @@ def article_embeddings(articles, cache_dir):
         "fingerprint": fingerprint,
     }, indent=2))
     return articles["article_id"].to_numpy(), vectors
+
+
+def main():
+    """`make content`, first step: build the headline-embedding cache on its own.
+
+    Runs in its own process so torch never shares a process with LightGBM: on macOS the
+    two load different copies of the OpenMP threading library, and encoding then crashes.
+    The comparison step afterwards only reads the cache.
+    """
+    parser = add_config_arguments(argparse.ArgumentParser(description="Embed the catalogue headlines."))
+    config = config_from_args(parser.parse_args())
+    articles = pd.read_parquet(config.processed_dir / "articles.parquet")
+    article_embeddings(articles, config.content_cache_dir)
+
+
+if __name__ == "__main__":
+    main()

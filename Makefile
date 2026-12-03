@@ -16,7 +16,7 @@ SETUP_STAMP = $(VENV)/.installed
 endif
 PY = PYTHONPATH=src $(PYTHON)
 
-.PHONY: all setup data snapshots eda features train evaluate explain content test check review clean
+.PHONY: all setup data snapshots eda features train predict evaluate explain content test check review clean
 
 all: setup data snapshots eda train evaluate explain
 
@@ -63,6 +63,13 @@ train: setup
 	$(PY) src/train.py
 	$(PY) src/train.py $(SCORE_TEST)
 
+# Batch prediction: the ranked risk list for one snapshot date, from the saved LightGBM (no
+# refit; needs make train). Latest snapshot by default; SNAPSHOT_DATE=2025-10-01 picks
+# another. Writes artifacts/predictions/risk_list_<date>.csv. Not part of `make all`.
+SNAPSHOT_DATE ?=
+predict: setup
+	$(PY) src/predict.py $(if $(SNAPSHOT_DATE),--snapshot-date $(SNAPSHOT_DATE))
+
 evaluate: setup
 	$(PY) -m churn.evaluation.evaluator --split validation
 	$(PY) -m churn.evaluation.evaluator --split $(EVAL_SPLIT)
@@ -78,8 +85,11 @@ explain: setup
 # in data/raw/news/ (stops with a message otherwise). Two passes, as in `make train`: the
 # validation pass writes the adoption rule to docs/checks/content_rule.json, then test is
 # scored once. Writes artifacts/content/, docs/checks/content_result.json and a figure.
+# The headline embeddings are built first in their own process (torch and LightGBM crash
+# on macOS when loaded together); the comparison then reads the cache in data/content/.
 content: setup
 	$(PYTHON) -m pip install -q -r requirements-content.txt
+	$(PY) -m churn.data.catalogue
 	$(PY) -m churn.pipeline.content
 	$(PY) -m churn.pipeline.content --score-test
 	$(REGISTER_KERNEL)

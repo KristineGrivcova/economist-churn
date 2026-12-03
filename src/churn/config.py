@@ -45,6 +45,7 @@ class PipelineConfig:
     model_dir: Path = Path("artifacts/model")
     output_dir: Path = Path("artifacts/output")
     content_dir: Path = Path("artifacts/content")
+    predictions_dir: Path = Path("artifacts/predictions")   # make predict: ranked risk lists
     figures_dir: Path = Path("docs/figures")                    # committed (test) charts
     validation_figures_dir: Path = Path("artifacts/figures")    # validation charts, not committed
     checks_dir: Path = Path("docs/checks")
