@@ -42,8 +42,8 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | 1 | Synthetic dataset + content layer | 0:50 | 0:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:07) |
 | 2 | Snapshots, labels, features, leakage test | 1:00 | 1:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:30) |
 | 3 | EDA + engaged-subscriber definition | 0:35 | 2:25 | 3 / 3 | ✅ **PHASE COMPLETE** (took 1:00) |
-| 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 9 / 9 | 🟡 IN PROGRESS |
-| 5 | Drivers + confounding demo | 0:35 | 4:15 | 6 / 6 | 🟡 BUILT, NOT YET COMMITTED |
+| 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 9 / 9 | ✅ **PHASE COMPLETE** (commit 12b684d; time not yet logged) |
+| 5 | Drivers + confounding demo | 0:35 | 4:15 | 6 / 6 | ✅ **PHASE COMPLETE** (commit d0fd1c7; time not yet logged) |
 | 6 | Content features comparison | — | — | — | ✂️ **CUT** (README note) |
 | 7 | Clean-room reproducibility | 0:15 | 4:30 | 0 / 3 | ⬜ NOT STARTED |
 | — | Buffer | 1:00 | 5:30 | — | — |
@@ -170,7 +170,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 ---
 
-## 🟡 Phase 4: Split, baselines, model, evaluation (1:15) · checkpoint at 3:40 · IN PROGRESS
+## ✅ Phase 4: Split, baselines, model, evaluation (1:15) · checkpoint at 3:40 · PHASE COMPLETE
 **Decisions to ask**
 - ✅ final split months
 - ✅ recency rule
@@ -200,11 +200,11 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 **If behind:** use the buffer here first. Then drop the logistic baseline (keep the recency rule), and cut Phase 5 to its minimum.
 
-> **Phase complete:** ⬜ clock ___ · commit ___
+> **Phase complete:** ✅ clock ___ (time not yet logged) · commit `12b684d`
 
 ---
 
-## ✅ Phase 5: Drivers + confounding demo (0:35, re-estimated 1:20 for the full scope) · checkpoint at 4:15 · BUILT, NOT YET COMMITTED
+## ✅ Phase 5: Drivers + confounding demo (0:35, re-estimated 1:20 for the full scope) · checkpoint at 4:15 · PHASE COMPLETE
 **Decisions (logged 2026-12-02 23:28; scope reversed afterwards)**
 - ✅ scope: full phase, nothing cut. Reverses the earlier 23:28 choice to cut LightGBM SHAP (see the update note below)
 - ✅ permutation importance, SHAP, risk charts and examples on validation rows (Aug)
@@ -235,7 +235,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 **If behind:** no cuts. All six tasks are built (decided after start-phase, 2026-12-02).
 
-> **Phase complete:** ⬜ clock ___ · commit ___
+> **Phase complete:** ✅ clock ___ (time not yet logged) · commit `d0fd1c7`
 
 ---
 
