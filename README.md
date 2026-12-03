@@ -24,7 +24,7 @@ about real readers.
   could not show whether offers work, even after adjusting for risk.
 - **Recommendation:** use the score to decide *who is eligible* for a retention test, and run a
   randomised experiment before scaling any offer. See [docs/product_summary.md](docs/product_summary.md).
-- **Time:** I went past the 6-hour cap; see [Time spent](#time-spent). 
+
 
 ## How to run
 **One command runs everything:** `make all`. It creates its own environment, so you don't need to
