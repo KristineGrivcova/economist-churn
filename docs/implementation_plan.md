@@ -47,9 +47,10 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | 5 | Drivers + confounding demo | 0:35 | 4:15 | 6 / 6 | ✅ **PHASE COMPLETE** (commit d0fd1c7; time not yet logged) |
 | 6 | Content features comparison (restored 2026-12-03) | ~1:30 | — | 6 / 6 | ✅ **PHASE COMPLETE** (commit fcf735d; time not yet logged) |
 | 6b | Restructure: OOP models, data loader, training pipeline (added 2026-12-03) | ~3:30 | — | 7 / 7 | ✅ **PHASE COMPLETE** (commit c7a62b1; time not yet logged) |
-| 7 | Clean-room reproducibility | 0:15 | 4:30 | 3 / 3 | 🟡 IN PROGRESS (time log and commit pending) |
+| 7 | Clean-room reproducibility | 0:15 | 4:30 | 3 / 3 | 🟡 IN PROGRESS (fix committed 0ece3fc; time log pending) |
 | — | Buffer | 1:00 | 5:30 | — | — |
-| W | Write-up (outside the box) | — | — | 0 / 4 | ⬜ NOT STARTED |
+| 7b | Batch prediction, `make predict` (added 2026-12-03) | — | — | 4 / 4 | ✅ **PHASE COMPLETE** (commit 0ece3fc; time not yet logged) |
+| W | Write-up (outside the box) | — | — | 2 / 4 | 🟡 IN PROGRESS |
 
 **Clock used:** 5:37 / 6:00. Phase 1 ran 1:17 over budget, Phase 2 1:30 over and Phase 3 0:25 over. **0:23 remains**; Phases 4, 5 and 7 need 2:05 as planned. Decided at Phase 3: no further cuts; finish properly past the cap and disclose the overrun in the README with the time log (decision log: *No further cuts*).
 
@@ -364,7 +365,7 @@ Added 2026-12-03 at Kristine's request, before Phase 7: object-oriented model de
 
 ---
 
-## ✅ Phase 7b: Batch prediction (added 2026-12-03) · PHASE COMPLETE (commit pending)
+## ✅ Phase 7b: Batch prediction (added 2026-12-03) · PHASE COMPLETE (commit 0ece3fc)
 **Tasks (4 / 4)**
 1. ✅ `pipeline/prediction.py` + `src/predict.py`: load the saved LightGBM and calibrator (no refit), score one snapshot date (latest by default), rank, top-5% flag, top-3 grouped SHAP reasons (reading mix never shown)
 2. ✅ `make predict` with `SNAPSHOT_DATE` (not part of `make all`)
@@ -373,11 +374,11 @@ Added 2026-12-03 at Kristine's request, before Phase 7: object-oriented model de
 
 ---
 
-## ⬜ Write-up (outside the time box) · NOT STARTED
-1. ⬜ README sections, including the content comparison result (Phase 6), the LLM note and risk→uplift/experiment design
-2. ⬜ `docs/product_summary.md` (one page)
-3. ⬜ stats-reviewer pass on all written claims
-4. ⬜ final fresh-clone run; secret scan; no data files committed
+## 🟡 Write-up (outside the time box) · IN PROGRESS
+1. 🟡 README sections, including the content comparison result (Phase 6), the LLM note and risk→uplift/experiment design (drafted, commit 0ece3fc; open: Kristine rewrites privacy / risk-to-action / monitoring / next steps, picks the AI overrides, restores Time spent and the honesty note, repo URL)
+2. ✅ `docs/product_summary.md` (one page) (commit 60c44fa)
+3. 🟡 stats-reviewer pass on all written claims (first pass done: `docs/reviews/stats_review_20261203_writeup.md`, CONCERNS, all 3 blockers, 11 should-fix and 16 notes applied; rerun after Kristine's rewrites)
+4. ✅ final fresh-clone run (`make all`, 170 tests, `make predict` green at 60c44fa); secret scan clean (no keys, tokens, emails or local paths in history); no data, model or brief files ever committed
 
 > **Write-up complete:** ⬜
 

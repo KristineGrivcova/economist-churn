@@ -809,3 +809,10 @@ Entries are added with `/log-decision`. Newest at the bottom.
   - It catches silent result changes without failing on harmless image or notebook metadata.
 - **Trade-offs / risks:** (From discussion: the fresh clone adds ~10 min of install time; re-creating the embeddings adds ~10–15 min of CPU time and a one-off model download; the conda route is not tested; differences in figures and notebooks are not checked.)
 - **Revisit if:** Not stated.
+
+## make predict uses LightGBM — 2026-12-03
+- **Decision:** `make predict` (batch prediction) ranks subscribers with the saved LightGBM. Each flagged subscriber's top 3 reasons are SHAP pushes added up within groups of related inputs; the reading-mix group (section shares, app use) is never shown. The README gives general reasons why LightGBM suits the list: flexibility, and handling text and missing inputs directly. Logistic stays the reference model named by the pre-set rule.
+- **Alternatives considered:** Logistic regression (the pre-set rule's reference, exact reasons from 8 inputs); LightGBM by default with a MODEL option to switch to logistic.
+- **Why:** LightGBM is more flexible and handles non-numeric data such as plan and channel directly. On test the two models tied (PR-AUC −0.004, range −0.011 to +0.004).
+- **Trade-offs / risks:** (From discussion: chosen after test was scored, so it is a practical choice, not an accuracy gain, and the README says so. SHAP reasons are sample-based estimates and less transparent than logistic weights. The headline precision range, calibration figures and lift chart are the logistic model's.)
+- **Revisit if:** Not stated.

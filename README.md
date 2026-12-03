@@ -6,22 +6,25 @@ model, an "engaged subscriber" definition and recommendations for a subscription
 about real readers.
 
 ## TL;DR
-- **Question 1, healthy engagement:** subscribers who stay read *regularly*. Lapse falls from
-  8.4% at 0–2 active days in the last 28 to 0.9% at 17–28 days. Proposed definition:
+- **Question 1, healthy engagement:** subscribers who stay read more often and read more (the two
+  go together, so we can't say which matters more). Lapse falls from 8.4% at 0–2 active days in
+  the last 28 to 0.9% at 17–28 days (Apr–Sep). Proposed definition:
   **engaged = active on at least 8 of the last 28 days** (about half the base; lapse 2.0% vs 5.7%).
 - **Question 2, who will cancel in the next 30 days:** a model ranks renewal-due subscribers each
   month. On the untouched test months (Oct–Nov, 24,871 renewals, 3.7% lapse), the top 5% by risk
-  holds **about 23% lapsers (6.1–6.2× the base rate)** and catches 31% of all lapsers.
-  - **The two models tie:** logistic regression 23.0% and LightGBM 22.7%, a difference within noise.
-    The rule set before test therefore named the simpler logistic model as the reference.
-  - **The team's monthly risk list (`make predict`) uses LightGBM** for practical reasons, not
-    accuracy (see [Model](#model-baseline-and-validation)).
+  holds **about 23% lapsers (likely range 20–25%; 6.1–6.2× the base rate)** and catches 31% of all
+  lapsers, mostly annual subscribers (fewer than 1 in 10 monthly lapsers are caught).
+  - **The two models tie:** PR-AUC 0.195 (logistic) vs 0.191 (LightGBM), difference −0.004 (range
+    −0.011 to +0.004). So, by the rule set before test, the simpler logistic model is the reference.
+  - **The team's monthly risk list (`make predict`) uses LightGBM,** chosen after the test results
+    for practical reasons, not accuracy (see [Model](#model-baseline-and-validation)).
 - **Honest limits:** most of that top-5% list comes from plan and auto-renew. A simple
   plan-aware rule gets 22% (the difference is within noise). LightGBM is no more accurate than
-  the logistic model. Headline embeddings add nothing. Past offer data cannot show whether offers work.
+  the logistic model. Headline embeddings showed no measurable gain. In this data, past offers
+  could not show whether offers work, even after adjusting for risk.
 - **Recommendation:** use the score to decide *who is eligible* for a retention test, and run a
   randomised experiment before scaling any offer. See [docs/product_summary.md](docs/product_summary.md).
-- **Time:** I went past the 6-hour cap; see [Time spent](#time-spent).
+- **Time:** I went past the 6-hour cap; see [Time spent](#time-spent). 
 
 ## How to run
 **One command runs everything:** `make all`. It creates its own environment, so you don't need to
@@ -64,7 +67,11 @@ Each stage reads what the previous one wrote, so a stage can be rerun on its own
     "auto-renew" or "plan".
   - **Not in the list:** labels, country, age band and section shares.
   - **Drift check:** it also prints the share of scores above the frozen validation cutoff. A
-    share close to 5% means the scores have not shifted.
+    share far from 5% is a warning that the scores have shifted; a share near 5% is not proof
+    that they haven't.
+  - **Which months:** the snapshot table only holds months whose labels are known, so the default
+    (1 Nov 2025) is a test month. Scoring a truly current month would need snapshots built
+    without labels.
 
 **What `make all` runs, in order** (each step can also be run on its own):
 
@@ -143,6 +150,22 @@ not on Linux or SageMaker.
   which only exists if the subscriber renewed.
 - **Time-based split with gaps:** train Apr–Jun, validate Aug, test Oct–Nov, with 61-day
   gaps so every earlier label is known before the next period starts.
+- **Naive approaches we recognised and moved past:**
+  - **A random train/test split.** The same subscriber lands in both sets, and later months help
+    predict earlier ones. **Instead:** a time split, with 60+ days between periods so every
+    training label is known before validation starts.
+  - **"Cancelled in the next 30 days" as the label.** Most cancellation requests come only days
+    before expiry (median 5), and people in their notice period have already decided, so the
+    model would "predict" known outcomes. **Instead:** lapse at renewal, with notice-period
+    subscribers excluded.
+  - **The next term's price as a feature.** A next term exists only if the subscriber renewed,
+    so its price leaks the label. **Instead:** the price from the published price schedule.
+  - **Taking the terms table as it is.** It holds terms created by renewals dated *after* the
+    snapshot (about 950–1,370 rows per month), which quietly reveal who renewed. **Instead:**
+    these grace-period rows are excluded. The leakage reviewer found that our first leakage test
+    missed this, and the test was fixed.
+  - **Tuning or choosing on test.** **Instead:** settings, calibration and the top-5% cutoff are
+    chosen on validation. The model choice followed a rule written before test was scored.
 - **Guards:** leakage tests check that cutting all data at *t*, or adding fake future events,
   changes no row or feature.
   A test fails if any single input reaches AUC > 0.9. An explicit feature list keeps the label and
@@ -151,13 +174,16 @@ not on Linux or SageMaker.
 ![Anatomy of one snapshot](docs/illustrations/snapshot_anatomy.png)
 
 ## Engagement analysis and "engaged subscriber" definition
-- **Healthy engagement is regular reading.** Stayers average 8.7 active days in the last 4
-  weeks against 5.2 for lapsers, with a last visit 6 days ago against 10, and steady rather
-  than falling reading. Newsletter and podcast use matter most at the step from none to some.
-- **What doesn't matter:** which sections people read and app vs web (no pattern, as built).
+- **Healthy engagement is reading often, and reading more** (Apr–Sep). Stayers average 8.7 active
+  days in the last 4 weeks against 5.2 for lapsers, with a last visit 6 days ago against 10, and
+  steady rather than falling reading. Active days and articles read show the same gap, so we can't
+  say whether regularity or volume matters more (the generator built this link in). For
+  newsletter and podcast use, the biggest drop in lapse is between none and some.
+- **What doesn't matter here:** which sections people read and app vs web (no pattern, as we built
+  the synthetic data; this says nothing about real readers).
 - **Definition:** active on ≥ 8 of the last 28 days. Lapse falls smoothly with no natural
   cut-off, so 8 is a product choice. It splits the base about 50/50 (49.5%), is stable month
-  to month (48–52%), and matches an industry benchmark of about 8 visit days a month. Lapse is
+  to month (48–52%), and matches an industry reference point of about 8 visit days a month. Lapse is
   2.0% for engaged vs 5.7% for not engaged (Apr–Sep).
 - **Caveat:** these are associations. People who value the product may read more *and* stay.
 - Exploration used Apr–Sep only, so the test months stayed unseen.
@@ -176,7 +202,8 @@ not on Linux or SageMaker.
 - **Which model, by a rule set before test:** prefer LightGBM only if its test PR-AUC advantage
   over logistic excludes zero. It didn't (−0.004, range −0.011 to +0.004), so on accuracy the two
   **tie**, and the rule names the simpler logistic regression as the reference model.
-- **Which model scores the team's list (`make predict`): LightGBM, for practical reasons.**
+- **Which model scores the team's list (`make predict`): LightGBM, chosen after the test results,
+  for practical reasons.**
   - **Text inputs** such as plan and acquisition channel are used directly, without one-hot
     encoding.
   - **Missing values,** such as the trend for new subscribers, are handled without imputation.
@@ -186,14 +213,16 @@ not on Linux or SageMaker.
 
   **The cost:** this is **not** an accuracy gain on our data. Its reasons are SHAP estimates
   (sample-based, grouped into related inputs), not exact weights, so they are less transparent.
-  The logistic model stays as the simple, explainable benchmark that a production model must
-  beat.
+  The headline precision range, calibration figures and lift chart below are the logistic
+  model's, which was the reference when test was scored. The logistic model stays as the simple,
+  explainable benchmark that a production model must beat.
 - **Caveats:**
-  - The newest training month (June) is 4–5 months older than the test months, so this is a
-    cautious estimate. Production would retrain regularly.
-  - Because the choice between the two models used the test months (under a rule fixed
-    beforehand), the logistic model's test score is slightly optimistic, by at most the 0.004
-    gap between the models. A fresh test month would give a clean number.
+  - The newest training month (June) is 4–5 months older than the test months, so this is
+    probably a cautious estimate (PR-AUC did not fall from October to November: 0.173 → 0.218,
+    logistic). Production would retrain regularly.
+  - The choice between the two models used the test months (under a rule fixed beforehand), so
+    the logistic model's test score may be slightly optimistic. LightGBM's test score was not used
+    to pick it. A fresh test month would give a clean number for both.
 
 ## Metrics and thresholds (constraint 2)
 **PR-AUC** (precision-recall area: how well lapsers are ranked above renewers; the base rate
@@ -210,25 +239,40 @@ about 620 a month). Accuracy is not used: "nobody lapses" would be 96% accurate.
 - Ranges come from resampling whole subscribers, 1,000 times.
 - The models beat both rules on PR-AUC. They do **not** clearly beat the plan-aware rule in the
   top 5% (+0.9 points, range includes zero).
+- Top-5% figures pool October and November. Per month, logistic precision was 21.3% (Oct) and
+  24.4% (Nov).
 - **Threshold:** top-k by capacity, not a probability cut-off. k = 5% was fixed before test
   (1/10/20% also reported). The right k depends on offer cost and save rate, which only an
   experiment can measure.
-- **Calibration:** the calibrated risk matches reality on average (3.7% predicted, 3.7% actual;
-  24% vs 23% inside the top 5%).
-- **Fairness check:** within 4.5–5.6% of each age band and region is on the contact list, but
-  recall varies (23% for 18–24 to 37% for 65+, small groups).
+- **Calibration (logistic):** the calibrated risk matches reality on average (3.7% predicted, 3.7%
+  actual; 24% vs 23% inside the top 5%). Brier score 0.0326, against 0.0356 for always predicting
+  the base rate. LightGBM's calibrated average is 3.8%.
+- **Fairness check (LightGBM, the list the team would use):**
+  - **Share flagged:** 4.5–5.6% of each age band and region is on the list.
+  - **Share of lapsers caught:** ranges from 26% (18–24) to 33% (65+). With six age bands and 69
+    lapsers in the smallest, this gap may be chance.
+  - **The biggest gap is by plan:** the list catches about 9 in 10 annual lapsers but fewer than
+    1 in 10 monthly lapsers, who are 72% of all lapsers. About 2 in 3 people on the list are
+    annual subscribers due to renew.
 - Full output: [docs/figures/](docs/figures/) and `artifacts/output/` (generated).
 
 ![Lift for the logistic model on test](docs/figures/lift_logistic_test.png)
 
 ## What drives predictions (associations, not causes)
-- **Recent reading moves risk most across everyone:** lapse falls from 8.2% at 0–2 active days
-  to 0.4% at 18+.
-- **Auto-renew is next:** 8.0% lapse with it off, 2.8% with it on.
+All figures here are from August, the validation month.
+- **Recent reading is most strongly linked to risk across everyone:** lapse is 8.2% at 0–2 active
+  days and 0.4% at 18+. Holding the other inputs fixed, the model's risk falls only from 5.9% to
+  1.0%, so part of the raw gap comes from other differences between these groups.
+- **Auto-renew is next:** 8.0% lapse with it off, 2.8% with it on. This partly comes from how the
+  label is defined: people who cancelled before the snapshot are excluded, so auto-renew looks
+  stronger than it is.
 - **Plan has the biggest weight but applies to few:** annual subscribers lapse at 23% against
-  2.9% for monthly, but are only 3–4% of renewals. Plan mostly decides who is at the *top* of the list.
-- **Two models agree** on the big picture (reading activity, then auto-renew, by group).
-  Permutation importance, which shuffles one input and measures the drop, confirms both.
+  2.9% for monthly, but are only 3–4% of renewals (4.7% in the test months). Plan mostly decides
+  who is at the *top* of the list.
+- **Two models agree** on the big picture: by average push, reading activity comes first, then
+  auto-renew, for both. Permutation importance (shuffle one input, measure the drop in PR-AUC)
+  puts plan first for both, because plan decides the top of the list, then reading activity and
+  auto-renew.
 - **Caveats:** plan, promo and price effects were planted, so finding them is a pipeline check.
   "Lapse falls as reading rises" does **not** mean that getting someone to read more keeps them.
   Notebook: [notebooks/02_drivers.ipynb](notebooks/02_drivers.ipynb).
@@ -236,9 +280,9 @@ about 620 a month). Accuracy is not used: "nobody lapses" would be 96% accurate.
 ![Logistic drivers](docs/figures/drivers_logistic.png)
 
 ## Privacy and responsible use (constraint 3)
-<!-- DRAFT by AI: Kristine to rewrite in her own words -->
 - **Kept out of the model:** names, emails and free text (none exist). Country and age band are
-  in the data **only to audit fairness**, never as inputs. Article-level reads never feed features.
+  in the data **only to audit fairness**, never as inputs. Article reads enter the model only as
+  counts and 7 coarse section shares.
 - **Reading only at coarse section level.** 42 categories are folded into 7 sections, and
   religion and identity categories go into a broad "Society" section. A residual risk remains:
   a high Society share could partly stand in for sensitive traits. Section shares never appear
@@ -246,9 +290,10 @@ about 620 a month). Accuracy is not used: "nobody lapses" would be 96% accurate.
 - **Headline embeddings fail the privacy review** for production use. They are a fine-grained
   reading profile that could reveal political or religious interest
   ([docs/privacy_content.md](docs/privacy_content.md)).
-- **Fairness:** checked on the real contact list (who gets flagged, and which lapsers are caught), by age
+- **Fairness:** checked on the top-5% list (who gets flagged, and which lapsers are caught), by age
   band, region, channel and plan. Here "unfair" mostly means a group gets fewer retention offers.
-  Groups with under 30 lapses are flagged as unreliable.
+  Age and region look similar. Plan does not: monthly lapsers are rarely caught (see Metrics).
+  Groups with under 30 lapses are flagged as unreliable. This is measured, not corrected.
 - **Explaining to the business:** the risk list gives each flagged subscriber's top 3 reasons as
   groups of related inputs that raise their risk ("reading activity", "auto-renew", "plan").
   It never shows sections, country or age. Reasons are associations, not causes.
@@ -269,18 +314,21 @@ about 620 a month). Accuracy is not used: "nobody lapses" would be 96% accurate.
   month. Details: [notebooks/03_content.ipynb](notebooks/03_content.ipynb).
 
 ## From risk to action: targeting, uplift, experiment design
-<!-- DRAFT by AI: Kristine to rewrite in her own words -->
 - **Risk is not the same as persuadability.** High risk means likely to leave, not likely to be
   saved. Some will leave anyway, and some low-risk people would take a discount they didn't need.
-- **Past offers can't tell us if offers work.** In our data, offered subscribers lapse almost
-  twice as often (+96%), although the offer truly cuts lapse by 20%. Even after comparing within
+- **In this data, past offers could not show whether offers work.** In the test months (Oct–Nov),
+  offered subscribers lapse almost twice as often (+96%), although the offer truly cuts lapse by 20%. Even after comparing within
   risk groups, the estimate (−3%, range −19% to +14%) can't confirm a benefit, because offers went to people who
   already looked at risk.
 - **So: the score defines who is eligible, and an experiment decides what works.** Randomly split the
   top 5% each month into offer vs no offer. Measure renewal 30 days after expiry, plus
   net revenue after the discount.
-- **Rough size** (my calculation, assuming a 20% cut from 23% lapse): about 1,200 per arm for
-  80% power, so about 4 months of top-5% lists.
+- **Rough size** (my calculation): if an offer cuts lapse from 23% to 18.4% (a 20% cut), we need
+  about 1,200 per arm (80% power, 5% significance, two-sided). That is about 4 months of top-5%
+  lists, plus about 2 months for the last labels to arrive.
+  - **The 20% is the effect planted in the generator.** A real offer may do less: a 10% cut would
+    need about 5,100 per arm, more than a year of lists.
+  - **Randomise by subscriber,** because about 10% of the list repeats from month to month.
 - **Then uplift modelling:** once randomised data exists, model who responds to the offer, and
   target by expected saves per £ rather than by risk.
 - **What could go wrong:**
@@ -292,12 +340,12 @@ about 620 a month). Accuracy is not used: "nobody lapses" would be 96% accurate.
 ![Offer effect: naive vs adjusted vs true](docs/figures/offer_effect_estimates.png)
 
 ## Measuring impact in production (constraint 5, think only)
-<!-- DRAFT by AI: Kristine to rewrite in her own words -->
 - **Model quality vs business impact are separate questions.** A permanent **untreated holdout**
   measures model quality: precision and lift in the top 5% once labels arrive, about 60 days later.
   The randomised offer test measures business impact (renewals and revenue saved).
 - **Drift:** monthly checks of input distributions and of predicted vs actual lapse rate.
-  Here, training included May's price-rise spike, and uncorrected scores ran high (4.2% predicted vs 3.7% actual).
+  Here, training included May's price-rise spike, and uncorrected scores ran high (4.2% predicted for logistic and 3.9% for LightGBM, against 3.7%
+  actual).
 - **Retraining:** quarterly on a rolling window, plus an extra check after known events such as a
   price change. Re-tune settings yearly.
 - **Feedback loop:** once offers follow the score, treated subscribers' outcomes change. Record

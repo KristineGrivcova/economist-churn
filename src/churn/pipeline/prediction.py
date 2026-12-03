@@ -128,7 +128,7 @@ def predict(config: PipelineConfig | None = None, snapshot_date=None) -> pd.Data
           f"{int(flagged.sum()):,} flagged (top {HEADLINE_K:.0%}), average risk {np.mean(risk):.1%}")
     if drift is not None:
         print(f"Drift check: {drift:.1%} are above the frozen validation top-5% cutoff "
-              f"(close to 5% means the scores have not shifted)")
+              f"(far from 5% is a warning that the scores have shifted)")
     print(f"Wrote {path}")
     return risk_list
 
