@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from churn.features import ENGAGED_MIN_ACTIVE_DAYS, FEATURE_COLUMNS, engaged_flag
+from churn.data.features import ENGAGED_MIN_ACTIVE_DAYS, FEATURE_COLUMNS, engaged_flag
 
 
 def test_engaged_flag_uses_8_of_28_days():

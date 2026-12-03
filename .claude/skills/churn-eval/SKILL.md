@@ -4,7 +4,8 @@ description: Standard evaluation procedure for churn models in this repo. Use wh
 ---
 # Churn model evaluation
 
-All evaluation goes through `src/churn/evaluate.py`. If a function below does not exist yet,
+All evaluation goes through `src/churn/evaluation/` (`metrics.py` for the calculations,
+`evaluator.py` for the `Evaluator` that runs them for every model). If a function below does not exist yet,
 create it there (simple, readable code, with a docstring and a unit test in tests/test_evaluate.py).
 
 ## Inputs

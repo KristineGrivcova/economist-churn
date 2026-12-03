@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from churn.content import SECTIONS, get_catalogue
+from churn.data.catalogue import SECTIONS, get_catalogue
 
 # ---------------------------------------------------------------------------
 # Calendar: strict 12-month window
@@ -763,7 +763,7 @@ def save_tables(observable, truth, out_dir):
 
 def main():
     """Command-line entry point used by `make data`."""
-    from churn.generator_checks import generator_checks, write_checks_report
+    from churn.data.generator_checks import generator_checks, write_checks_report
 
     parser = argparse.ArgumentParser(description="Generate the synthetic subscriber dataset.")
     parser.add_argument("--seed", type=int, default=42)

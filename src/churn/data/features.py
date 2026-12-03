@@ -4,14 +4,16 @@ Every feature uses only data dated strictly before snapshot_date. Reads only the
 tables (via snapshots.load_tables). Reading behaviour is used at coarse section level only.
 """
 
+from dataclasses import dataclass
+
 import numpy as np
 import pandas as pd
 
-from churn.content import SECTIONS
-from churn.snapshots import DATA_START, load_tables
+from churn.config import LOOKBACK_DAYS
+from churn.data.catalogue import SECTIONS
+from churn.data.snapshots import AUDIT_COLUMNS, DATA_START, load_tables
 
-WINDOWS = [7, 28, 90]      # look-back windows in days
-LOOKBACK_DAYS = 90         # longest window; also the window for section shares
+WINDOWS = [7, 28, LOOKBACK_DAYS]   # look-back windows in days (the longest is LOOKBACK_DAYS)
 TREND_DAYS = 28            # trend = last 28 days minus days 29-56
 NO_ACTIVITY_RECENCY = LOOKBACK_DAYS + 1   # recency when there is no activity in the look-back
 
@@ -278,16 +280,45 @@ def build_feature_table(snapshots, data_dir):
     return table
 
 
-def get_xy(table):
-    """Split the snapshot table into model inputs X and target y.
+# Columns that may never be a model input, whatever the feature set (leakage review S1):
+# keys, the label, term dates (the term end reveals the renewal timing), audit columns, and
+# the generator's hidden "latent_" values.
+NEVER_INPUTS = ["subscriber_id", "snapshot_date", LABEL_COLUMN, "term_number", "term_start",
+                "term_end", *AUDIT_COLUMNS]
+NEVER_INPUT_PREFIX = "latent_"
 
-    The only way model code should pick its inputs: X is exactly FEATURE_COLUMNS, in that
-    order, so the label, keys, term columns and audit columns (country, age_band) can never
-    reach a model by accident. They stay in the table for evaluation and fairness checks.
+
+@dataclass(frozen=True)
+class FeatureSet:
+    """A named, ordered list of model input columns.
+
+    A model is defined with one FeatureSet and only ever sees exactly these columns, in this
+    order. A feature set refuses keys, the label, term dates, audit columns (country,
+    age_band) and hidden generator values, so they can never reach a model.
+    Phase 6 adds a second set with the content columns.
     """
-    X = table[FEATURE_COLUMNS].copy()
-    y = table[LABEL_COLUMN].copy()
-    return X, y
+
+    name: str
+    columns: tuple
+
+    def __post_init__(self):
+        forbidden = [c for c in self.columns
+                     if c in NEVER_INPUTS or c.startswith(NEVER_INPUT_PREFIX)]
+        if forbidden:
+            raise ValueError(f"Feature set '{self.name}' includes columns that may never be "
+                             f"model inputs: {forbidden}")
+        if len(set(self.columns)) != len(self.columns):
+            raise ValueError(f"Feature set '{self.name}' lists a column twice")
+
+    def select(self, table: pd.DataFrame) -> pd.DataFrame:
+        """Exactly these columns from `table`, in order; raises KeyError if any is missing."""
+        missing = [column for column in self.columns if column not in table.columns]
+        if missing:
+            raise KeyError(f"Feature set '{self.name}' columns missing from the table: {missing}")
+        return table[list(self.columns)].copy()
+
+
+BASE_FEATURES = FeatureSet("base", tuple(FEATURE_COLUMNS))
 
 
 # ---------------------------------------------------------------------------

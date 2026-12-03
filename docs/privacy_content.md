@@ -41,9 +41,10 @@ first part and risk the second. Hence the verdict above.
 
 ## Safeguards in this repo
 
-- **Separate code and model.** Phase 6 code lives in `content_features.py` and
-  `content_compare.py`. The 16 columns are never in `FEATURE_COLUMNS`, which a test checks,
-  so the frozen Phase 4 models and the recommended logistic model cannot use them.
+- **Separate code and model.** Phase 6 code lives in `data/content.py` (an opt-in feature
+  step) and `pipeline/content.py`. The 16 columns are never in `FEATURE_COLUMNS`, which a
+  test checks, so the frozen Phase 4 models and the recommended logistic model cannot use
+  them.
 - **No individual explanations.** The content model is not explained per subscriber, and
   no per-subscriber topic or view labels exist anywhere.
 - **Nothing per subscriber is saved.** Reading profiles are computed in memory and never

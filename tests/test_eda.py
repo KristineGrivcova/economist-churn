@@ -1,8 +1,8 @@
-"""Tests for the Phase 3 EDA tables."""
+"""Tests for the EDA tables (churn/analysis/eda.py)."""
 
 import pandas as pd
 
-from churn.eda import (
+from churn.analysis.eda import (
     ENGAGEMENT_FEATURES,
     definition_table,
     eda_rows,
@@ -15,7 +15,7 @@ from churn.eda import (
     value_groups,
     zero_share_check,
 )
-from churn.features import FEATURE_COLUMNS
+from churn.data.features import FEATURE_COLUMNS
 
 
 def _toy_table():

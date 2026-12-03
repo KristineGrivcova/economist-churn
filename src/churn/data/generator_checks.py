@@ -11,8 +11,8 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
-from churn.content import SECTIONS
-from churn.generate import (
+from churn.data.catalogue import SECTIONS
+from churn.data.generate import (
     N_MONTHS,
     OFFER_EFFECT,
     PRICE_RISE_EFFECTIVE,

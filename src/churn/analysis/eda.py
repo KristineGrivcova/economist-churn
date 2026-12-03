@@ -7,8 +7,8 @@ final model test. Differences between groups are associations, not causes.
 
 import pandas as pd
 
-from churn.evaluate import rate_with_ci
-from churn.features import LABEL_COLUMN, engaged_flag
+from churn.data.features import LABEL_COLUMN, engaged_flag
+from churn.evaluation.metrics import rate_with_ci
 
 EDA_LAST_SNAPSHOT = pd.Timestamp("2025-09-01")   # Oct-Nov are the test months
 

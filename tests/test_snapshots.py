@@ -15,7 +15,7 @@ One subscriber per case:
 import pandas as pd
 import pytest
 
-from churn.snapshots import (
+from churn.data.snapshots import (
     flag_notice_period,
     flag_pending_renewal,
     label_lapse,

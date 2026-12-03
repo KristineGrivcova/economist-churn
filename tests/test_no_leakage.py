@@ -6,8 +6,9 @@ Uses a small generated dataset (about 2,000 subscribers). Checks:
      (including terms that only exist because of a renewal dated on/after t);
   2. future injection: adding activity, events, offers and terms dated on/after t
      (including on t itself, and a grace-period renewal) changes nothing;
-  3. no label, key, term, audit or ground-truth column is among FEATURE_COLUMNS,
-     and get_xy hands a model exactly FEATURE_COLUMNS;
+  3. no label, key, term, audit or ground-truth column is in any feature set, and
+     DataSplit.inputs (the only way the pipeline picks inputs) hands a model exactly its
+     feature set;
   4. no single feature separates the label too well (AUC > 0.9 suggests a leak).
 """
 
@@ -15,17 +16,19 @@ import pandas as pd
 import pytest
 from sklearn.metrics import roc_auc_score
 
-from churn.features import (
+from churn.data.content import CONTENT_FEATURES
+from churn.data.features import (
+    BASE_FEATURES,
     CATEGORICAL_FEATURES,
     FEATURE_COLUMNS,
     LABEL_COLUMN,
     build_feature_table,
     contract_features,
     engagement_features,
-    get_xy,
 )
-from churn.generate import generate_tables, save_tables
-from churn.snapshots import (
+from churn.data.generate import generate_tables, save_tables
+from churn.data.loader import DataSplit
+from churn.data.snapshots import (
     AUDIT_COLUMNS,
     build_snapshots,
     due_terms,
@@ -206,13 +209,15 @@ def test_feature_columns_exclude_label_keys_audit_and_ground_truth(generated):
 
     not_features = {"label", "subscriber_id", "snapshot_date", "term_number", "term_start", "term_end"}
     forbidden = not_features | set(AUDIT_COLUMNS) | truth_only_columns
-    assert set(FEATURE_COLUMNS).isdisjoint(forbidden)
-    assert not any(column.startswith("latent_") for column in FEATURE_COLUMNS)
-    assert len(FEATURE_COLUMNS) == len(set(FEATURE_COLUMNS))
+    for feature_set in (BASE_FEATURES, CONTENT_FEATURES):   # every feature set in the project
+        assert set(feature_set.columns).isdisjoint(forbidden), feature_set.name
+        assert not any(column.startswith("latent_") for column in feature_set.columns)
+        assert len(feature_set.columns) == len(set(feature_set.columns))
 
 
-def test_get_xy_returns_exactly_feature_columns_and_label(pipeline_table):
-    X, y = get_xy(pipeline_table)
+def test_model_inputs_are_exactly_the_feature_set_and_label(pipeline_table):
+    split = DataSplit("all", pipeline_table)
+    X, y = split.inputs(BASE_FEATURES), split.y
     assert list(X.columns) == FEATURE_COLUMNS
     assert y.name == LABEL_COLUMN
     assert len(X) == len(y) == len(pipeline_table)
@@ -229,7 +234,8 @@ def _single_feature_auc(values, labels):
 
 def test_no_single_feature_separates_the_label_too_well(pipeline_table):
     """A feature with AUC > 0.9 on its own is more likely a leak than a signal."""
-    X, y = get_xy(pipeline_table)
+    split = DataSplit("all", pipeline_table)
+    X, y = split.inputs(BASE_FEATURES), split.y
     assert y.sum() > 100   # enough lapses for a meaningful AUC
     too_good = {}
     for column in FEATURE_COLUMNS:

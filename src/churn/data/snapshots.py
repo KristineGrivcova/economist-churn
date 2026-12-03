@@ -13,7 +13,6 @@ Reads only the observable tables. Never data/processed/ground_truth/ and never
 reads.parquet (finer than section level).
 """
 
-import argparse
 from pathlib import Path
 
 import numpy as np
@@ -170,27 +169,3 @@ def build_snapshots(data_dir):
     if snapshots.duplicated(["subscriber_id", "snapshot_date"]).any():
         raise ValueError("Duplicate (subscriber_id, snapshot_date) rows")
     return snapshots, pd.DataFrame(all_counts)
-
-
-def main():
-    """Command-line entry point used by `make snapshots`: snapshot rows plus features."""
-    from churn.features import FEATURE_COLUMNS, build_feature_table
-
-    parser = argparse.ArgumentParser(description="Build monthly snapshots with features.")
-    parser.add_argument("--data", default="data/processed")
-    parser.add_argument("--out", default="data/snapshots")
-    args = parser.parse_args()
-
-    snapshots, counts = build_snapshots(args.data)
-    table = build_feature_table(snapshots, args.data)
-    out_dir = Path(args.out)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    table.to_parquet(out_dir / "snapshots.parquet", index=False)
-
-    print(counts.to_string(index=False))
-    print(f"Wrote {len(table):,} rows, {len(FEATURE_COLUMNS)} features, "
-          f"to {out_dir / 'snapshots.parquet'}")
-
-
-if __name__ == "__main__":
-    main()

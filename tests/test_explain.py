@@ -1,4 +1,4 @@
-"""Tests for the driver explanations in src/churn/explain.py."""
+"""Tests for the driver explanations in churn/analysis/explain.py."""
 
 from pathlib import Path
 
@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from churn.explain import (
+from churn.analysis.explain import (
     INPUT_GROUPS,
     TRUTH_COLUMNS,
     adjusted_effect,
@@ -30,17 +30,13 @@ from churn.explain import (
     top_n_overlap,
     top_reasons,
 )
-from churn.features import FEATURE_COLUMNS
-from churn.model import (
-    LOGISTIC_INPUTS,
-    as_lightgbm_input,
-    fit_lightgbm,
-    logistic_pipeline,
-)
+from churn.data.features import FEATURE_COLUMNS
+from churn.models.lightgbm_model import LightGBMModel, as_lightgbm_input, fit_lightgbm
+from churn.models.logistic import LOGISTIC_INPUTS, LogisticModel, logistic_pipeline
 
 
 def _toy_logistic(n=2000, seed=1):
-    """A logistic pipeline fitted on random rows; the trend has gaps, so it gets a missing flag."""
+    """A LogisticModel fitted on random rows; the trend has gaps, so it gets a missing flag."""
     rng = np.random.default_rng(seed)
     X = pd.DataFrame({column: rng.random(n) for column in FEATURE_COLUMNS})
     X["plan"] = rng.choice(["monthly", "annual"], n, p=[0.9, 0.1])
@@ -48,7 +44,9 @@ def _toy_logistic(n=2000, seed=1):
     X.loc[X.index[:200], "active_days_trend_28d"] = np.nan
     risk = 0.05 + 0.3 * (X["plan"] == "annual") + 0.2 * (X["active_days_28d"] < 0.2)
     y = pd.Series((rng.random(n) < risk).astype(int))
-    return logistic_pipeline(1.0).fit(X, y), X
+    model = LogisticModel()
+    model.pipeline = logistic_pipeline(1.0).fit(X, y)
+    return model, X
 
 
 def test_input_names_map_back_to_the_original_inputs():
@@ -63,7 +61,7 @@ def test_input_names_map_back_to_the_original_inputs():
 def test_pushes_add_up_to_the_model_score():
     fitted, X = _toy_logistic()
     pushes = logistic_contributions(fitted, X, X)
-    score = fitted.decision_function(X)   # the model's log-odds
+    score = fitted.pipeline.decision_function(X)   # the model's log-odds
     rebuilt = logistic_base_score(fitted, X) + pushes.sum(axis=1)
     assert np.allclose(rebuilt, score)
 
@@ -110,7 +108,7 @@ def test_every_feature_is_in_exactly_one_group():
 
 
 def _toy_lightgbm():
-    """A small LightGBM fitted on random rows with every feature column."""
+    """A small LightGBMModel fitted on random rows with every feature column."""
     rng = np.random.default_rng(3)
     X = pd.DataFrame({column: rng.random(600) for column in FEATURE_COLUMNS})
     X["plan"] = rng.choice(["monthly", "annual"], 600)
@@ -119,16 +117,18 @@ def _toy_lightgbm():
     one_setting = {"num_leaves": [7], "min_child_samples": [50], "learning_rate": [0.1]}
     fitted, _ = fit_lightgbm(X.iloc[:400], y.iloc[:400], X.iloc[400:], y.iloc[400:],
                              grid=one_setting)
-    return fitted, X
+    model = LightGBMModel()
+    model.classifier, model.levels = fitted["model"], fitted["levels"]
+    model.booster = model.classifier.booster_
+    return model, X
 
 
 def test_lightgbm_pushes_add_up_to_the_model_score():
-    fitted, X = _toy_lightgbm()
-    booster = fitted["model"].booster_
+    model, X = _toy_lightgbm()
     rows = X.iloc[:10]
-    pushes, base = lightgbm_contributions(booster, fitted["levels"], X.iloc[:20], rows)
+    pushes, base = lightgbm_contributions(model, X.iloc[:20], rows)
     assert list(pushes.columns) == FEATURE_COLUMNS
-    score = booster.predict(as_lightgbm_input(rows, fitted["levels"]), raw_score=True)
+    score = model.booster.predict(as_lightgbm_input(rows, model.levels), raw_score=True)
     assert np.allclose(base + pushes.sum(axis=1), score)
 
 

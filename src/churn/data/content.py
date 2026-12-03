@@ -4,10 +4,13 @@ Offline comparison only (decision log: "Phase 6 privacy"): these columns are nev
 FEATURE_COLUMNS, never used by the recommended model and never shown as an individual's
 reasons. Like every other feature, they use only reads dated strictly before snapshot_date.
 
-Steps:
+Steps (ContentFeatures):
 1. For each (subscriber, snapshot) row, average the headline vectors of the articles read
    in [snapshot_date - 90 days, snapshot_date). No reads in the window -> missing values.
-2. Compress the 384 averaged numbers to 16 with PCA fitted on training rows only.
+2. Compress the 384 averaged numbers to 16 with PCA: `fit` sees only the training rows,
+   `transform` applies the fitted PCA to any rows.
+
+Opt-in: only ChurnDataLoader.load(steps=[ContentFeatures(config)]) adds these columns.
 """
 
 import numpy as np
@@ -15,8 +18,9 @@ import pandas as pd
 from scipy import sparse
 from sklearn.decomposition import PCA
 
-from churn.features import LOOKBACK_DAYS
-from churn.model import SEED
+from churn.config import LOOKBACK_DAYS, SEED, PipelineConfig
+from churn.data.catalogue import article_embeddings
+from churn.data.features import BASE_FEATURES, FeatureSet
 
 CONTENT_COMPONENTS = 16   # decision log: "Phase 6 PCA size: 16"
 
@@ -27,6 +31,8 @@ def content_column_names(n_components=CONTENT_COMPONENTS):
 
 
 CONTENT_COLUMNS = content_column_names()
+# The Phase 6 comparison model's inputs: the 34 base features, then the 16 content columns.
+CONTENT_FEATURES = FeatureSet("base+content", (*BASE_FEATURES.columns, *CONTENT_COLUMNS))
 
 
 def _positions(article_ids, wanted):
@@ -87,3 +93,43 @@ def content_components(pca, profiles, index=None):
     has_reads = ~np.isnan(profiles).any(axis=1)
     components[has_reads] = pca.transform(profiles[has_reads])
     return pd.DataFrame(components, columns=content_column_names(pca.n_components_), index=index)
+
+
+class ContentFeatures:
+    """A fitted feature step: reading profiles from headline embeddings, then PCA.
+
+    The loader calls fit(train_rows) with the training rows only, then transform(table) on
+    every row, so the PCA can never see later rows (leakage review S2). Needs the real News
+    Category catalogue (stops otherwise).
+    """
+
+    def __init__(self, config: PipelineConfig | None = None, n_components: int = CONTENT_COMPONENTS):
+        self.config = config or PipelineConfig()
+        self.n_components = n_components
+        self.pca: PCA | None = None
+        self.n_reads: np.ndarray | None = None
+        self._article_ids = self._vectors = self._reads = None
+
+    def _profiles(self, rows: pd.DataFrame) -> tuple:
+        """Reading profiles (and read counts) for the given (subscriber_id, snapshot_date) rows."""
+        if self._vectors is None:   # load the catalogue vectors and the reads once
+            articles = pd.read_parquet(self.config.processed_dir / "articles.parquet")
+            self._article_ids, self._vectors = article_embeddings(articles, self.config.content_cache_dir)
+            self._reads = pd.read_parquet(self.config.processed_dir / "reads.parquet")
+        return reading_profiles(self._reads, self._article_ids, self._vectors,
+                                rows[["subscriber_id", "snapshot_date"]])
+
+    def fit(self, train_rows: pd.DataFrame) -> "ContentFeatures":
+        """Fit the PCA on the training rows' reading profiles (rows without reads left out)."""
+        if len(train_rows) == 0:
+            raise ValueError("ContentFeatures.fit needs training rows; got none")
+        profiles, _ = self._profiles(train_rows)
+        self.pca = fit_content_pca(profiles, self.n_components, seed=self.config.seed)
+        return self
+
+    def transform(self, table: pd.DataFrame) -> pd.DataFrame:
+        """The table plus the content columns (missing where there were no reads)."""
+        if self.pca is None:
+            raise ValueError("ContentFeatures.transform called before fit")
+        profiles, self.n_reads = self._profiles(table)
+        return pd.concat([table, content_components(self.pca, profiles, index=table.index)], axis=1)

@@ -34,10 +34,10 @@ $(VENV)/.installed: requirements.txt
 
 # synthetic generator; optional headlines in data/raw/news (see docs/data_sources.md)
 data: setup
-	$(PY) -m churn.generate --seed $(SEED) --news data/raw/news --out data/processed
+	$(PY) -m churn.data.generate --seed $(SEED) --news data/raw/news --out data/processed
 
 snapshots: setup
-	$(PY) -m churn.snapshots --data data/processed --out data/snapshots
+	$(PY) -m churn.data.loader
 
 # Notebooks must run in this project's environment, not Jupyter's default "python3" kernel
 # (which can point to another Python), so a kernel for this environment is registered first.
@@ -64,8 +64,8 @@ train: setup
 	$(PY) src/train.py $(SCORE_TEST)
 
 evaluate: setup
-	$(PY) -m churn.evaluate --split validation
-	$(PY) -m churn.evaluate --split $(EVAL_SPLIT)
+	$(PY) -m churn.evaluation.evaluator --split validation
+	$(PY) -m churn.evaluation.evaluator --split $(EVAL_SPLIT)
 
 # Phase 5 drivers and offer demo: re-runs the notebook in place, saves figures to docs/figures/.
 explain: setup
@@ -80,8 +80,8 @@ explain: setup
 # scored once. Writes artifacts/content/, docs/checks/content_result.json and a figure.
 content: setup
 	$(PYTHON) -m pip install -q -r requirements-content.txt
-	$(PY) -m churn.content_compare
-	$(PY) -m churn.content_compare --score-test
+	$(PY) -m churn.pipeline.content
+	$(PY) -m churn.pipeline.content --score-test
 	$(REGISTER_KERNEL)
 	$(RUN_NOTEBOOK) notebooks/03_content.ipynb
 

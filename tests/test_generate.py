@@ -9,15 +9,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from churn.content import (
+from churn.data.catalogue import (
     CATALOGUE_COLUMNS,
     CATEGORY_TO_SECTION,
     SECTIONS,
     get_catalogue,
     load_news_catalogue,
 )
-from churn.generate import add_months, generate_tables, monthly_churn, save_tables
-from churn.generator_checks import generator_checks
+from churn.data.generate import add_months, generate_tables, monthly_churn, save_tables
+from churn.data.generator_checks import generator_checks
 
 SMALL = {"n_initial": 3000, "new_per_month": 90}
 

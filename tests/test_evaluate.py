@@ -1,25 +1,25 @@
-"""Tests for churn.evaluate: bootstrap helpers and the churn-eval metrics."""
+"""Tests for the evaluation package: bootstrap helpers, churn-eval metrics, charts, Evaluator."""
+
+import json
 
 import numpy as np
 import pandas as pd
 
-from churn.evaluate import (
+from churn.evaluation.evaluator import Evaluator, _plain, recommend_model
+from churn.evaluation.metrics import (
     bootstrap_ci,
     compare_models,
     evaluate_model,
     lift_at_k,
-    plot_lift_chart,
-    plot_pr_curve,
-    plot_reliability,
     precision_at_k,
     rate_with_ci,
     recall_at_k,
-    recommend_model,
     reliability_table,
     segment_report,
     top_k_mask,
     validation_cutoff,
 )
+from churn.evaluation.plots import plot_lift_chart, plot_pr_curve, plot_reliability
 
 
 def test_rate_per_group():
@@ -204,3 +204,41 @@ def test_recommendation_follows_the_pre_set_rule():
     assert recommend_model(_comparison_row(0.006, -0.006, 0.018))["recommended"] == "logistic"
     assert recommend_model(_comparison_row(0.030, 0.010, 0.050))["recommended"] == "lightgbm"
     assert recommend_model(_comparison_row(-0.030, -0.050, -0.010))["recommended"] == "logistic"
+
+
+def test_results_with_numpy_numbers_can_be_saved_as_json():
+    result = {"pr_auc": np.float64(0.1), "lift_at_k": {"5%": np.float64(2.5)}, "rows": np.int64(10),
+              "pr_auc_ci": [np.float64(0.05), np.float64(0.15)]}
+    assert json.loads(json.dumps(_plain(result))) == {
+        "pr_auc": 0.1, "lift_at_k": {"5%": 2.5}, "rows": 10, "pr_auc_ci": [0.05, 0.15]}
+
+
+def test_evaluator_writes_the_same_set_of_files_for_every_model(tmp_path):
+    rng = np.random.default_rng(3)
+    n = 400
+    label = (rng.random(n) < 0.2).astype(int)
+    predictions = pd.DataFrame({
+        "subscriber_id": [f"S{i % 200}" for i in range(n)],
+        "snapshot_date": pd.to_datetime(["2025-10-01"] * (n // 2) + ["2025-11-01"] * (n // 2)),
+        "label": label,
+        "plan": rng.choice(["monthly", "annual"], n),
+        "acquisition_channel": "organic",
+        "auto_renew_at_snapshot": rng.integers(0, 2, n),
+        "country": "UK",
+        "age_band": "25-34",
+        "score_recency_rule": rng.random(n),
+        "score_logistic": (0.5 * label + rng.random(n)) / 1.5,   # a probability, as for a model
+        "prob_logistic": np.clip(0.2 + 0.1 * label + 0.05 * rng.standard_normal(n), 0.01, 0.99),
+    })
+    models = {"recency_rule": {"has_probability": False}, "logistic": {"has_probability": True}}
+    summary = Evaluator(tmp_path / "out", tmp_path / "figures").evaluate(predictions, models, "test")
+    assert summary["model"].tolist() == ["recency_rule", "logistic"]
+    assert summary.loc[1, "Brier"] != "-" and summary.loc[0, "Brier"] == "-"   # rules only rank
+    for name in models:
+        assert (tmp_path / "out" / f"metrics_{name}_test.json").exists()
+        assert (tmp_path / "out" / f"segments_{name}_test.csv").exists()
+        assert (tmp_path / "figures" / f"pr_curve_{name}_test.png").exists()
+    assert (tmp_path / "figures" / "reliability_logistic_uncalibrated_test.png").exists()
+    comparisons = pd.read_csv(tmp_path / "out" / "comparisons_test.csv")
+    assert set(comparisons["comparison"]) == {"logistic - recency_rule"}
+    assert "accuracy" not in json.dumps(json.loads((tmp_path / "out" / "metrics_logistic_test.json").read_text()))

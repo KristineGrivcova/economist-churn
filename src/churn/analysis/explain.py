@@ -1,28 +1,23 @@
 """Model drivers and the confounding demo (Phase 5).
 
 Everything here describes what the frozen models rely on. These are associations, not
-causes: a driver "is associated with" higher or lower lapse risk. The models are loaded
-from artifacts/model/ and never refitted; inputs come only through features.get_xy.
+causes: a driver "is associated with" higher or lower lapse risk. The frozen models are
+loaded with LogisticModel.load / LightGBMModel.load and never refitted; inputs come only
+through DataSplit.inputs (exactly the model's FeatureSet).
 """
 
 from pathlib import Path
 
-import joblib
-import lightgbm as lgb
 import numpy as np
 import pandas as pd
 import shap
 from sklearn.metrics import average_precision_score
 
-from churn.evaluate import bootstrap_ci, rate_with_ci
-from churn.features import FEATURE_COLUMNS
-from churn.model import (
-    LOGISTIC_INPUTS,
-    SEED,
-    apply_calibrator,
-    as_lightgbm_input,
-    logistic_scores,
-)
+from churn.config import SEED
+from churn.data.features import FEATURE_COLUMNS
+from churn.evaluation.metrics import bootstrap_ci, rate_with_ci
+from churn.models.lightgbm_model import LightGBMModel, as_lightgbm_input
+from churn.models.logistic import LOGISTIC_INPUTS, LogisticModel
 
 # Never shown as one subscriber's reasons: audit columns (fairness checks only) and section
 # shares (allowed only in global summaries, as a coarse engagement signal, never as views).
@@ -35,11 +30,6 @@ SECTION_SHARE_PREFIX = "share_"
 # The pipeline renames its columns, e.g. "log__tenure_days", "text__plan_monthly" and
 # "plain__missingindicator_active_days_trend_28d". Each one belongs to one original input.
 MISSING_FLAG_PREFIX = "missingindicator_"
-
-
-def load_logistic(model_dir="artifacts/model"):
-    """The frozen logistic regression pipeline from Phase 4."""
-    return joblib.load(Path(model_dir) / "logistic.joblib")
 
 
 def logistic_input_name(column):
@@ -56,7 +46,7 @@ def logistic_input_name(column):
     raise ValueError(f"Unknown pipeline column: {column}")
 
 
-def logistic_contributions(fitted, X_train, X):
+def logistic_contributions(model: LogisticModel, X_train: pd.DataFrame, X: pd.DataFrame) -> pd.DataFrame:
     """How much each input pushes each row's risk score, compared with the average subscriber.
 
     The risk score here is the model's log-odds (its score before it becomes a probability;
@@ -68,8 +58,8 @@ def logistic_contributions(fitted, X_train, X):
 
     Returns one row per row of X and one column per input (LOGISTIC_INPUTS).
     """
-    preprocess, model = fitted[0], fitted[-1]
-    weights = model.coef_[0]
+    preprocess, regression = model.pipeline[0], model.pipeline[-1]
+    weights = regression.coef_[0]
     train_average = preprocess.transform(X_train).mean(axis=0)
     values = preprocess.transform(X)
 
@@ -80,17 +70,17 @@ def logistic_contributions(fitted, X_train, X):
     return by_input[LOGISTIC_INPUTS]
 
 
-def logistic_base_score(fitted, X_train):
+def logistic_base_score(model: LogisticModel, X_train: pd.DataFrame) -> float:
     """The risk score (log-odds) of the average training subscriber.
 
     base + the sum of a row's pushes = the model's score for that row.
     """
-    preprocess, model = fitted[0], fitted[-1]
+    preprocess, regression = model.pipeline[0], model.pipeline[-1]
     train_average = preprocess.transform(X_train).mean(axis=0)
-    return model.intercept_[0] + train_average @ model.coef_[0]
+    return regression.intercept_[0] + train_average @ regression.coef_[0]
 
 
-def logistic_drivers(fitted, X_train, X):
+def logistic_drivers(model: LogisticModel, X_train: pd.DataFrame, X: pd.DataFrame) -> pd.DataFrame:
     """Global drivers: one row per input, ranked by average push on the rows in X.
 
     Columns:
@@ -102,9 +92,9 @@ def logistic_drivers(fitted, X_train, X):
       direction      the sign of the weight: higher value associated with higher or lower risk
     A large weight with a small average push means a strong effect on few subscribers (plan).
     """
-    preprocess, model = fitted[0], fitted[-1]
-    columns = pd.Series(model.coef_[0], index=preprocess.get_feature_names_out())
-    pushes = logistic_contributions(fitted, X_train, X)
+    preprocess, regression = model.pipeline[0], model.pipeline[-1]
+    columns = pd.Series(regression.coef_[0], index=preprocess.get_feature_names_out())
+    pushes = logistic_contributions(model, X_train, X)
 
     rows = []
     for name in LOGISTIC_INPUTS:
@@ -153,11 +143,6 @@ SHAP_BACKGROUND_ROWS = 200   # training rows used as "typical values"
 SHAP_EXPLAIN_ROWS = 1000     # validation rows explained
 
 
-def load_lightgbm(model_dir="artifacts/model"):
-    """The frozen LightGBM model from Phase 4."""
-    return lgb.Booster(model_file=str(Path(model_dir) / "lightgbm.txt"))
-
-
 def sample_rows(X, n, seed=SEED):
     """A fixed random sample of n rows (all rows if X has fewer)."""
     return X.sample(min(n, len(X)), random_state=seed)
@@ -183,14 +168,17 @@ def _from_numbers(values, levels):
     return X
 
 
-def lightgbm_contributions(booster, levels, X_background, X, seed=SEED):
+def lightgbm_contributions(model: LightGBMModel, X_background: pd.DataFrame, X: pd.DataFrame,
+                           seed: int = SEED) -> tuple:
     """Interventional SHAP pushes for each row of X, on the log-odds scale.
 
-    levels: the text values seen in training (model.category_levels on the training rows).
-    Log-odds is the model's score before it becomes a probability, the same scale as
+    Uses the model's booster and the text levels it learned from training. Log-odds is the
+    model's score before it becomes a probability, the same scale as
     logistic_contributions, so the two models can be compared directly.
     Returns (pushes, base): one column per feature; base + a row's pushes = its score.
     """
+    booster, levels = model.booster, model.levels
+
     def score(values):
         return booster.predict(_from_numbers(values, levels), raw_score=True)
 
@@ -286,11 +274,6 @@ def top_n_overlap(by_table, n=5):
 PERMUTATION_REPEATS = 10   # each shuffle is repeated; the spread shows how much luck matters
 
 
-def lightgbm_risk(booster, levels, X):
-    """LightGBM's raw risk score for each row (for ranking; the order is all PR-AUC uses)."""
-    return booster.predict(as_lightgbm_input(X, levels))
-
-
 def single_inputs(columns):
     """One shuffle set per input: {input: [input]}."""
     return {name: [name] for name in columns}
@@ -343,16 +326,6 @@ def permutation_importance(score, X, y, shuffle_sets, repeats=PERMUTATION_REPEAT
 # ---------------------------------------------------------------------------
 CURVE_BINS = 8                          # up to 8 equal-sized groups for a number input
 EXAMPLE_POSITIONS = {"high": 0.99, "medium": 0.50, "low": 0.05}   # positions in the risk order
-
-
-def load_calibrator(name="logistic", model_dir="artifacts/model"):
-    """The frozen Platt calibrator for a model (turns raw scores into realistic risks)."""
-    return joblib.load(Path(model_dir) / f"calibrator_{name}.joblib")
-
-
-def logistic_probability(fitted, calibrator, X):
-    """The logistic model's calibrated lapse risk for each row (0 to 1)."""
-    return apply_calibrator(calibrator, logistic_scores(fitted, X))
 
 
 def _driver_bins(values, bins=CURVE_BINS):

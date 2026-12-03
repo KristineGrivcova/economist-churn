@@ -4,24 +4,27 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from churn import content
-from churn.content_compare import (
-    ADOPTION_RULE,
-    CONTENT_INPUTS,
-    apply_rule,
-    check_rule,
-    content_inputs,
-    explained_by_shares,
-    paired_comparison,
-    write_rule,
-)
-from churn.content_features import (
+from churn.analysis.content import explained_by_shares
+from churn.config import PipelineConfig
+from churn.data import catalogue
+from churn.data.content import (
     CONTENT_COLUMNS,
+    CONTENT_FEATURES,
+    ContentFeatures,
     content_components,
     fit_content_pca,
     reading_profiles,
 )
-from churn.features import FEATURE_COLUMNS
+from churn.data.features import FEATURE_COLUMNS
+from churn.data.loader import DataSplit
+from churn.data.splits import TimeSplit
+from churn.pipeline.content import (
+    ADOPTION_RULE,
+    apply_rule,
+    check_rule,
+    paired_comparison,
+    write_rule,
+)
 
 
 def _articles(categories=("POLITICS", "SPORTS", "TECH")):
@@ -40,14 +43,14 @@ def _fake_embed(headlines):
 def test_placeholder_catalogue_stops_with_message():
     articles = _articles(categories=("SYNTHETIC_SPORT", "SYNTHETIC_BUSINESS", "SYNTHETIC_SPORT"))
     with pytest.raises(SystemExit, match="News Category Dataset"):
-        content.check_real_catalogue(articles)
+        catalogue.check_real_catalogue(articles)
 
 
 def test_fingerprint_changes_with_headlines():
-    first = content.headlines_fingerprint(["a", "b"])
-    assert first == content.headlines_fingerprint(["a", "b"])
-    assert first != content.headlines_fingerprint(["a", "c"])
-    assert first != content.headlines_fingerprint(["ab"])
+    first = catalogue.headlines_fingerprint(["a", "b"])
+    assert first == catalogue.headlines_fingerprint(["a", "b"])
+    assert first != catalogue.headlines_fingerprint(["a", "c"])
+    assert first != catalogue.headlines_fingerprint(["ab"])
 
 
 def test_article_embeddings_computes_once_then_uses_cache(tmp_path, monkeypatch):
@@ -57,13 +60,13 @@ def test_article_embeddings_computes_once_then_uses_cache(tmp_path, monkeypatch)
         calls.append(len(headlines))
         return _fake_embed(headlines)
 
-    monkeypatch.setattr(content, "embed_headlines", counting_embed)
-    ids, vectors = content.article_embeddings(_articles(), tmp_path)
+    monkeypatch.setattr(catalogue, "embed_headlines", counting_embed)
+    ids, vectors = catalogue.article_embeddings(_articles(), tmp_path)
     assert ids.tolist() == [0, 1, 2]
     assert vectors.shape == (3, 2)
     assert vectors[2, 0] == 0.0   # a missing headline is embedded as empty text
 
-    _, vectors_again = content.article_embeddings(_articles(), tmp_path)
+    _, vectors_again = catalogue.article_embeddings(_articles(), tmp_path)
     assert calls == [3]           # second call read the cache
     assert (vectors_again == vectors).all()
 
@@ -75,16 +78,16 @@ def test_article_embeddings_recompute_when_headlines_change(tmp_path, monkeypatc
         calls.append(len(headlines))
         return _fake_embed(headlines)
 
-    monkeypatch.setattr(content, "embed_headlines", counting_embed)
-    content.article_embeddings(_articles(), tmp_path)
+    monkeypatch.setattr(catalogue, "embed_headlines", counting_embed)
+    catalogue.article_embeddings(_articles(), tmp_path)
     changed = _articles()
     changed.loc[0, "headline"] = "A different headline"
-    content.article_embeddings(changed, tmp_path)
+    catalogue.article_embeddings(changed, tmp_path)
     assert calls == [3, 3]
 
 
 # ---------------------------------------------------------------------------
-# Reading profiles and PCA (content_features.py)
+# Reading profiles and PCA (data/content.py)
 # ---------------------------------------------------------------------------
 T = pd.Timestamp("2025-06-01")
 ARTICLE_IDS = np.array([10, 20, 30])
@@ -149,25 +152,82 @@ def test_content_columns_never_join_the_main_features():
 
 
 # ---------------------------------------------------------------------------
-# Content model inputs (content_compare.py)
+# Content model inputs and the ContentFeatures step
 # ---------------------------------------------------------------------------
 def test_content_inputs_are_main_features_plus_content_columns_only():
     columns = ["label", "country", "age_band", *CONTENT_COLUMNS, *reversed(FEATURE_COLUMNS)]
-    part = pd.DataFrame([[0] * len(columns)], columns=columns)
-    X, y = content_inputs(part)
-    assert list(X.columns) == FEATURE_COLUMNS + CONTENT_COLUMNS == CONTENT_INPUTS
+    split = DataSplit("x", pd.DataFrame([[0] * len(columns)], columns=columns))
+    X = split.inputs(CONTENT_FEATURES)
+    assert list(X.columns) == FEATURE_COLUMNS + CONTENT_COLUMNS
     assert "country" not in X.columns and "label" not in X.columns
-    assert y.tolist() == [0]
 
 
 def test_content_inputs_refuse_missing_content_columns():
-    part = pd.DataFrame([[0] * (len(FEATURE_COLUMNS) + 1)], columns=[*FEATURE_COLUMNS, "label"])
-    with pytest.raises(KeyError):
-        content_inputs(part)
+    split = DataSplit("x", pd.DataFrame([[0] * (len(FEATURE_COLUMNS) + 1)],
+                                        columns=[*FEATURE_COLUMNS, "label"]))
+    with pytest.raises(KeyError, match="content_pc_01"):
+        split.inputs(CONTENT_FEATURES)
+
+
+def _vector_from_text(headlines):
+    """Stand-in for the model: 4 numbers per headline, from its letters."""
+    return np.array([[len(h), h.count("a"), h.count("e"), h.count("o")] for h in headlines],
+                    dtype=np.float32)
+
+
+def _content_setup(tmp_path, monkeypatch, later_article=None):
+    """A processed folder with 6 articles and reads before every split month; the model is faked."""
+    monkeypatch.setattr(catalogue, "embed_headlines", _vector_from_text)
+    processed = tmp_path / "processed"
+    processed.mkdir(exist_ok=True)
+    headlines = ["vote count", "team wins", "markets fall", "new phone", "art show", "rain ahead"]
+    pd.DataFrame({"article_id": range(6), "headline": headlines,
+                  "category": ["POLITICS", "SPORTS", "BUSINESS", "TECH", "ARTS", "WEIRD NEWS"]}
+                 ).to_parquet(processed / "articles.parquet")
+    months = TimeSplit().dates
+    snapshot_dates = [d for dates in months.values() for d in dates]
+    rows = []
+    for i, t in enumerate(snapshot_dates):
+        for s, subscriber in enumerate(["A", "B", "C"]):
+            article = (i + s) % 6
+            if later_article is not None and t >= pd.Timestamp("2025-08-01"):
+                article = later_article                     # only validation/test reads change
+            rows.append((subscriber, t - pd.Timedelta(days=3), article))
+            rows.append((subscriber, t - pd.Timedelta(days=10), (article + 1) % 6))
+    pd.DataFrame(rows, columns=["subscriber_id", "date", "article_id"]).to_parquet(processed / "reads.parquet")
+    table = pd.DataFrame([(subscriber, t) for t in snapshot_dates for subscriber in ["A", "B", "C"]],
+                         columns=["subscriber_id", "snapshot_date"])
+    config = PipelineConfig(processed_dir=processed, content_cache_dir=tmp_path / f"cache{later_article}")
+    return config, table
+
+
+def test_content_features_fit_pca_on_training_rows_only(tmp_path, monkeypatch):
+    config, table = _content_setup(tmp_path, monkeypatch)
+    in_train = TimeSplit().is_period(table["snapshot_date"], "train")
+    step = ContentFeatures(config, n_components=2).fit(table[in_train])
+    with_content = step.transform(table)
+    assert list(with_content.columns[-2:]) == ["content_pc_01", "content_pc_02"]
+    assert with_content[["content_pc_01", "content_pc_02"]].notna().all().all()
+
+    # Change only the reads behind validation and test rows: the fitted PCA must not move.
+    config_later, table_later = _content_setup(tmp_path, monkeypatch, later_article=4)
+    later_step = ContentFeatures(config_later, n_components=2).fit(table_later[in_train])
+    later = later_step.transform(table_later)
+    assert np.allclose(later_step.pca.components_, step.pca.components_)
+    assert np.allclose(later.loc[in_train, "content_pc_01"], with_content.loc[in_train, "content_pc_01"])
+    assert not np.allclose(later.loc[~in_train, "content_pc_01"], with_content.loc[~in_train, "content_pc_01"])
+
+
+def test_content_features_refuse_empty_fit_and_transform_before_fit(tmp_path, monkeypatch):
+    config, table = _content_setup(tmp_path, monkeypatch)
+    with pytest.raises(ValueError, match="before fit"):
+        ContentFeatures(config).transform(table)
+    with pytest.raises(ValueError, match="needs training rows"):
+        ContentFeatures(config).fit(table.iloc[:0])
 
 
 # ---------------------------------------------------------------------------
-# Adoption rule and paired comparison (content_compare.py)
+# Adoption rule and paired comparison (pipeline/content.py)
 # ---------------------------------------------------------------------------
 def _comparison(difference, low, high):
     return pd.DataFrame([{"comparison": "lightgbm_content - lightgbm", "metric": "pr_auc",
@@ -205,8 +265,13 @@ def test_check_rule_refuses_missing_file_and_changed_model(tmp_path):
     first_written = path.read_text()
     write_rule(validation, path)                  # same rule and model: file left as it is
     assert path.read_text() == first_written
+    changed = _predictions([0.1, 0.9, 0.2, 0.7])
     with pytest.raises(SystemExit, match="changed"):
-        check_rule(_predictions([0.1, 0.9, 0.2, 0.7]), path)
+        check_rule(changed, path)                 # a different model can't score test
+    with pytest.raises(SystemExit, match="not rewriting"):
+        write_rule(changed, path)                 # and can't quietly rewrite the rule
+    write_rule(changed, path, force=True)         # only on purpose
+    assert check_rule(changed, path)["rule"] == ADOPTION_RULE
 
 
 def test_paired_comparison_uses_the_same_rows_and_refuses_mismatches():
