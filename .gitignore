@@ -22,3 +22,6 @@ __pycache__/
 
 # personal helper hook (not part of the submission)
 .claude/hooks/decision-summary.sh
+
+# the challenge brief stays local (not part of the submission)
+docs/brief.md

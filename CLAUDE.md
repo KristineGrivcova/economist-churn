@@ -64,6 +64,7 @@
 - src/train.py      SageMaker-compatible entrypoint (local paths by default)
 - tests/            pytest, including the leakage test
 - notebooks/        EDA and figures only
+- docs/brief.md     the challenge brief, kept local (gitignored); source of truth for requirements
 - docs/decisions.md analytical decision log
 - docs/ai_log.md    where I redirected or corrected the AI
 - docs/timelog.md   time spent per session (6h implementation cap)
