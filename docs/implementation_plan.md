@@ -45,7 +45,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | 3b | Full EDA: one chart per engagement feature (added 2026-12-03) | ~0:35 | — | 3 / 3 | ✅ **PHASE COMPLETE** (commit 56a66a9; time not yet logged) |
 | 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 9 / 9 | ✅ **PHASE COMPLETE** (commit 12b684d; time not yet logged) |
 | 5 | Drivers + confounding demo | 0:35 | 4:15 | 6 / 6 | ✅ **PHASE COMPLETE** (commit d0fd1c7; time not yet logged) |
-| 6 | Content features comparison (restored 2026-12-03) | ~1:30 | — | 6 / 6 | 🟡 BUILT, NOT YET COMMITTED |
+| 6 | Content features comparison (restored 2026-12-03) | ~1:30 | — | 6 / 6 | ✅ **PHASE COMPLETE** (commit fcf735d; time not yet logged) |
 | 7 | Clean-room reproducibility | 0:15 | 4:30 | 0 / 3 | ⬜ NOT STARTED |
 | — | Buffer | 1:00 | 5:30 | — | — |
 | W | Write-up (outside the box) | — | — | 0 / 4 | ⬜ NOT STARTED |
@@ -269,7 +269,7 @@ Added 2026-12-03: the "full" EDA option from the Phase 3 EDA scope decision (one
 
 ---
 
-## ✅ Phase 6: Content features comparison (~1:30) · BUILT, NOT YET COMMITTED
+## ✅ Phase 6: Content features comparison (~1:30) · PHASE COMPLETE
 Restored 2026-12-03 in full. It was cut before starting (decision log: *Content/LLM feature scope*). The full version follows the original `docs/plan.md` prompt and research note D17: compare the current section-share features with section shares + headline embeddings. The recommended model stays the logistic regression; under the privacy decision, embeddings can only be an offline comparison here.
 
 **Known before starting (to state in the results)**
@@ -302,7 +302,7 @@ Restored 2026-12-03 in full. It was cut before starting (decision log: *Content/
 - ✅ the pre-agreed rule is applied as written, whatever the result (not adopted)
 - ✅ leakage test passes with the new columns; no embeddings in individual reasons
 
-> **Phase complete:** ⬜ clock ___ · commit ___
+> **Phase complete:** ✅ clock ___ (time not yet logged) · commit `fcf735d`
 
 ---
 
