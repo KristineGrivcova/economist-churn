@@ -16,9 +16,9 @@ SETUP_STAMP = $(VENV)/.installed
 endif
 PY = PYTHONPATH=src $(PYTHON)
 
-.PHONY: all setup data snapshots eda features train evaluate test check review clean
+.PHONY: all setup data snapshots eda features train evaluate explain test check review clean
 
-all: setup data snapshots train evaluate
+all: setup data snapshots train evaluate explain
 
 # create the environment and install the pinned requirements (re-runs if they change)
 setup: $(SETUP_STAMP)
@@ -56,6 +56,17 @@ train: setup
 evaluate: setup
 	$(PY) -m churn.evaluate --split validation
 	$(PY) -m churn.evaluate --split $(EVAL_SPLIT)
+
+# Phase 5 drivers and offer demo: re-runs the notebook in place, saves figures to docs/figures/.
+# The notebook must run in this project's environment, not Jupyter's default "python3" kernel
+# (which can point to another Python), so a kernel for this environment is registered first.
+KERNEL = economist-churn
+
+explain: setup
+	$(PYTHON) -m ipykernel install --sys-prefix --name $(KERNEL) --display-name "Python (economist-churn)" > /dev/null
+	$(PY) -m nbconvert --to notebook --execute --inplace \
+		--ExecutePreprocessor.kernel_name=$(KERNEL) --ExecutePreprocessor.timeout=600 \
+		notebooks/02_drivers.ipynb
 
 test: setup
 	$(PY) -m pytest -q

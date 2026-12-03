@@ -43,7 +43,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | 2 | Snapshots, labels, features, leakage test | 1:00 | 1:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:30) |
 | 3 | EDA + engaged-subscriber definition | 0:35 | 2:25 | 3 / 3 | ✅ **PHASE COMPLETE** (took 1:00) |
 | 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 9 / 9 | 🟡 IN PROGRESS |
-| 5 | Drivers + confounding demo | 0:35 | 4:15 | 0 / 6 | ⬜ NOT STARTED |
+| 5 | Drivers + confounding demo | 0:35 | 4:15 | 6 / 6 | 🟡 BUILT, NOT YET COMMITTED |
 | 6 | Content features comparison | — | — | — | ✂️ **CUT** (README note) |
 | 7 | Clean-room reproducibility | 0:15 | 4:30 | 0 / 3 | ⬜ NOT STARTED |
 | — | Buffer | 1:00 | 5:30 | — | — |
@@ -204,32 +204,36 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 ---
 
-## ⬜ Phase 5: Drivers + confounding demo (0:35) · checkpoint at 4:15 · NOT STARTED
-**Decisions to ask**
-- ⬜ permutation importance on validation or test rows
-- ⬜ SHAP background sample (LightGBM comparison)
-- ⬜ example subscribers (how to pick high / medium / low risk)
-- ⬜ confounding adjustment (deciles of model risk, or an alternative)
-- ⬜ whether `make explain` joins `make all`
+## ✅ Phase 5: Drivers + confounding demo (0:35, re-estimated 1:20 for the full scope) · checkpoint at 4:15 · BUILT, NOT YET COMMITTED
+**Decisions (logged 2026-12-02 23:28; scope reversed afterwards)**
+- ✅ scope: full phase, nothing cut. Reverses the earlier 23:28 choice to cut LightGBM SHAP (see the update note below)
+- ✅ permutation importance, SHAP, risk charts and examples on validation rows (Aug)
+- ✅ SHAP method: model-agnostic interventional, 200 training rows as background, ~1,000 sampled Aug rows (interventional TreeSHAP errors on LightGBM's categorical splits)
+- ✅ example subscribers by risk rank: top 1%, middle, near bottom 5%
+- ✅ offer demo on test rows (Oct–Nov); 10 risk groups by logistic score, weighted by number of offers
+- ✅ risk charts: model's predicted risk + actual lapse rate on one chart
+- ✅ `make explain` joins `make all`
 
-> Updated 2026-12-02 after Phase 4: the recommended model is the **logistic regression** (pre-set rule on test), so it is explained first; LightGBM SHAP is the comparison. Models are frozen: no refitting or tuning in this phase.
+> Updated 2026-12-02 after Phase 4: the recommended model is the **logistic regression** (pre-set rule on test), so it is explained first. Models are frozen: no refitting or tuning in this phase.
+>
+> Updated 2026-12-02 23:28 at start-phase: time cap is likely passed (337 / 360 min through Phase 3, Phase 4 not yet logged), so LightGBM SHAP was first cut; that cut was then reversed: the full phase is built, nothing cut. A probe showed interventional TreeSHAP errors on LightGBM's categorical splits; the model-agnostic interventional version worked (500 Aug rows, 43 s) and ranked `articles_28d` and auto-renew first, plan 6th (likely because annual renewals are rare in any one month, so plan's average contribution is small). The two-model comparison must explain this.
 
-**Tasks (0 / 6)**
-1. ⬜ `explain.py: logistic_drivers(fitted, X)`: global drivers from the standardised weights, and per-subscriber reasons as weight × standardised value.
-2. ⬜ `explain.py: shap_global(lightgbm, X_background, X_eval)`: interventional TreeSHAP with a training background sample; compare the top drivers with the logistic model's.
-3. ⬜ `explain.py: permutation_check(model, X, y, seed)`: cross-check global importance (rows: decided at start-phase).
-4. ⬜ `explain.py: driver_curves(top_n=5)` + `example_explanations(n=3)`: how risk changes with each top driver; top reasons for a high, medium and low-risk subscriber, without audit columns (country, age_band).
-5. ⬜ `explain.py: confounding_demo(snapshots, ground_truth)`: ground-truth offer for each row's current renewal (`ground_truth/renewals.parquet`, read only here, never a feature); three estimates of the offer effect: naive, within model-risk deciles, and the planted truth (~20% relative reduction).
-6. ⬜ `notebooks/02_drivers.ipynb` (calls package functions and plots; figures to `docs/figures/`); `make explain` target, joining `make all` if decided.
+**Tasks (6 / 6)**
+1. ✅ `explain.py: logistic_drivers(fitted, X_train, X)` + `logistic_contributions` + `top_reasons`: global drivers show weight and average push side by side, ranked by average push on Aug rows (each "was missing" flag grouped with its input); per-subscriber reasons as weight × (value − training average). Tests in `tests/test_explain.py`. (~10 min)
+2. ✅ `explain.py: lightgbm_contributions` + `compare_drivers` + `top_n_overlap`: interventional SHAP via the model-agnostic Permutation explainer (TreeSHAP's interventional mode errors on categorical splits), 200 training rows as background, 1,000 sampled Aug rows, seed 42, ~80 s; pushes add up exactly to the model's log-odds. Agreement shown input by input and by 8 groups of related inputs (`INPUT_GROUPS`). No LightGBM per-subscriber reasons; `top_reasons` drops section shares and audit columns. (~20 min)
+3. ✅ `explain.py: permutation_importance(score, X, y, shuffle_sets)` + `single_inputs` / `grouped_inputs`: both models, on Aug rows; single inputs and whole groups; 10 repeats, seed 42; average, smallest and largest PR-AUC drop (~8 s for everything). (~10 min)
+4. ✅ `explain.py: driver_curve` + `pick_examples` + `example_explanations`, on Aug rows: per top-5 driver, the actual lapse rate per group of values (95% bootstrap range) and the model's calibrated risk with everyone given the group's typical value (partial dependence); missing values left out. Examples at the 99th, 50th and 5th position in the risk order, top 3 reasons each with the subscriber's value; `top_reasons` drops audit columns and section shares. (~15 min)
+5. ✅ `explain.py: load_offer_truth` + `offer_demo_rows` + `offer_effects` + `offers_by_risk_group` + `offer_lookahead_counts`, on test rows (Oct–Nov, saved predictions, no re-scoring): naive vs adjusted within 10 logistic-risk groups (weighted by offers) vs planted truth; 95% ranges resample whole subscribers. Ground truth read only here; its `auto_renew` renamed `auto_renew_at_expiry_truth`. Guard test: only generate/snapshots/explain mention ground_truth, and no truth column is a feature. (~15 min)
+6. ✅ `notebooks/02_drivers.ipynb` (calls package functions and plots; 6 figures to `docs/figures/`: `drivers_logistic`, `drivers_model_comparison`, `drivers_permutation`, `drivers_risk_curves`, `offer_effect_estimates`, `offer_targeting_by_risk`); `make explain` joins `make all` (runs the notebook with a kernel registered for the project environment; ~1 min 50 s; `make all` 4 min 21 s); guard test that ground truth never reaches model inputs. (~15 min)
 
-**Carried from the Phase 2 leakage review** (`docs/reviews/leakage_review_20261202_0037.md`) **and the Phase 4 stats review** (`docs/reviews/stats_review_20261202_2225.md`): plan dominates (logistic weight −1.8 vs −0.5 next; 60–68% of the top-5% list is annual) · `offers_90d` is confounded by targeting · N1 the generator's offer targeting uses auto-renew as of expiry, not offer date (46 rows; state it in the confounding demo) · N2 promo/price features reproduce planted drivers exactly, so present them as recovered, not discovered; `days_since_promo_end` is negative while a promo runs · N5 the notice-period exclusion removes only auto-renew-on lapsers, which strengthens `auto_renew_at_snapshot` · N3 no-op auto-renew events on start date (don't build toggle-count features).
+**Carried from the Phase 2 leakage review** (`docs/reviews/leakage_review_20261202_0037.md`) **and the Phase 4 stats review** (`docs/reviews/stats_review_20261202_2225.md`): plan dominates (logistic weight −1.8 vs −0.5 next; 60–68% of the top-5% list is annual) · `offers_90d` is confounded by targeting · N1 the generator's offer targeting uses auto-renew as of expiry, not offer date (46 rows; state it in the confounding demo, and expect the adjusted estimate to stay biased) · N2 promo/price features reproduce planted drivers exactly, so present them as recovered, not discovered; `days_since_promo_end` is negative while a promo runs · N5 the notice-period exclusion removes only auto-renew-on lapsers, which strengthens `auto_renew_at_snapshot` · N3 no-op auto-renew events on start date (don't build toggle-count features) · ground truth's `auto_renew` (as of expiry) must never be confused with `auto_renew_at_snapshot`.
 
 **Checkpoint 5 exit criteria**
-- ⬜ global drivers are cross-checked against permutation importance, and logistic vs LightGBM drivers compared
-- ⬜ the confounding demo shows naive vs adjusted vs true
-- ⬜ all wording describes associations
+- ✅ global drivers are cross-checked against permutation importance, and logistic vs LightGBM drivers compared
+- ✅ the confounding demo shows naive vs adjusted vs true
+- ✅ all wording describes associations
 
-**If behind:** logistic drivers (task 1) + the confounding demo (task 5) only; LightGBM SHAP becomes a README note.
+**If behind:** no cuts. All six tasks are built (decided after start-phase, 2026-12-02).
 
 > **Phase complete:** ⬜ clock ___ · commit ___
 
@@ -267,7 +271,7 @@ shares only; constraint 4 is answered as a README note. See `docs/plan.md`.
 ---
 
 ## Cut order (summary)
-1. ✂️ Phase 5 down to global SHAP + the confounding demo.
+1. ~~Phase 5 down to global SHAP + the confounding demo.~~ Not used: Phase 5 is built in full (decided 2026-12-02).
 2. ✂️ Phase 3 down to one engaged definition with a CI.
 3. ✂️ Drop the logistic baseline (keep the recency rule).
 

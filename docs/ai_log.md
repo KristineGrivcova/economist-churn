@@ -161,3 +161,9 @@ This matches research D22 (quarterly plus triggered retraining; real performance
 
   All were fixed while test was still unseen (report: `docs/reviews/stats_review_20261202_2225.md`).
 - **How it was caught:** The stats-reviewer subagent, run before test at my request.
+
+## Decision questions written in jargon — 2026-12-02 23:28
+- **AI proposed:** Phase 5 decision questions using unexplained terms ("deciles", "99th percentile", "weight by offered rows", "model curve", "out-of-sample", "interventional"), and a question about the confounding demo before explaining what the demo is.
+- **Problem:** Broke the CLAUDE.md "How to write" rule: plain language, each term explained once, answer first. I could not answer without asking what the demo was.
+- **Correction:** I rejected the questions and asked whether the plain-language rule had been followed. The AI rewrote them in everyday words and I answered the rewritten versions.
+- **How it was caught:** My review.

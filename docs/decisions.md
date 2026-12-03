@@ -431,3 +431,113 @@ Entries are added with `/log-decision`. Newest at the bottom.
 - **Why:** Not sure it is needed; use what is easy for figures.
 - **Trade-offs / risks:** (From discussion: the dataviz validator needs Node.js, which is not installed. With one colour per chart there are no colour pairs to test, only contrast. A multi-colour chart would need the palette's pre-checked first three slots.)
 - **Revisit if:** Not stated.
+
+## Phase 5 scope — 2026-12-02 23:28
+- **Decision:** Build logistic drivers, risk charts, 3 example subscribers, the offer (confounding) demo and permutation importance. LightGBM SHAP becomes a README note.
+- **Alternatives considered:** Full phase including LightGBM SHAP and a two-model agreement check (~80 min); the plan's fallback, logistic drivers + offer demo only (~40 min).
+- **Why:** Covers the brief within about 55 minutes; permutation importance gives an independent check on the logistic weights.
+- **Trade-offs / risks:** No check that LightGBM and logistic agree on the drivers. (From discussion: 337 of 360 minutes were used through Phase 3 and Phase 4 is not yet logged, so the 6-hour cap is likely already passed.)
+- **Revisit if:** Not stated.
+
+## Rows used for explanations — 2026-12-02 23:28
+- **Decision:** Permutation importance, risk charts and example subscribers use the validation rows (August).
+- **Alternatives considered:** Test rows (Oct–Nov); permutation importance on validation and the rest on test.
+- **Why:** Matches D16 and keeps test for the one-time performance result only.
+- **Trade-offs / risks:** Only 455 lapses, so permutation results are noisier; shuffles are repeated with a fixed seed to steady them.
+- **Revisit if:** Not stated.
+
+## LightGBM SHAP method (if added) — 2026-12-02 23:28
+- **Decision:** If LightGBM SHAP is added, use the model-agnostic interventional explainer with 200 training rows as background.
+- **Alternatives considered:** Path-dependent TreeSHAP; dropping LightGBM SHAP.
+- **Why:** Keeps D16's interventional choice.
+- **Trade-offs / risks:** Results are an estimate from a sample, about 1.5 minutes for ~1,000 rows. (From discussion: interventional TreeSHAP stops with an error because LightGBM splits on the text columns plan and channel. A test of the model-agnostic version on 500 August rows added up exactly to the model output in 43 seconds. Its top drivers were articles_28d and auto-renew, with plan 6th; this goes in the README note. Not built now, per the Phase 5 scope.)
+- **Revisit if:** Not stated.
+
+## Offer demo rows — 2026-12-02 23:28
+- **Decision:** The confounding demo uses the test rows (Oct–Nov, 24,871 rows, 2,117 offered).
+- **Alternatives considered:** All snapshots Apr–Nov (8,418 offered).
+- **Why:** The model never learned from these rows, so the risk scores are fair.
+- **Trade-offs / risks:** Only about 2,100 offered people, so the numbers are rough. (From discussion: raw lapse rate 6.7% offered vs 3.4% not offered on test.)
+- **Revisit if:** Not stated.
+
+## Combining the risk groups in the offer demo — 2026-12-02 23:28
+- **Decision:** Sort people into 10 equal groups by the logistic risk score, compare offered vs not offered inside each group, and average the 10 results weighted by number of offers.
+- **Alternatives considered:** Weight each group by number of people.
+- **Why:** Answers "did the offer help the people who got it?", the same question the planted −20% answers.
+- **Trade-offs / risks:** Higher-risk groups count more, because they got most offers. (From discussion: the adjusted estimate should still be biased, because offers were targeted on auto-renew status at expiry, which the score cannot see.)
+- **Revisit if:** Not stated.
+
+## Driver risk charts — 2026-12-02 23:28
+- **Decision:** For each of the top 5 logistic drivers, one chart with two lines: the model's predicted risk and the actual lapse rate.
+- **Alternatives considered:** Actual lapse rate only.
+- **Why:** Shows what the model learned and whether the data agrees.
+- **Trade-offs / risks:** A bit busier to read. The "actual" line alone would mix in other differences (e.g. annual subscribers also differ in tenure and price).
+- **Revisit if:** Not stated.
+
+## Example subscribers — 2026-12-02 23:28
+- **Decision:** Pick the 3 examples by risk rank on validation: top 1%, the middle, near the bottom 5%.
+- **Alternatives considered:** A random pick in each band with a fixed seed.
+- **Why:** Anyone can reproduce it, and nobody chose them by hand.
+- **Trade-offs / risks:** Not stated.
+- **Revisit if:** Not stated.
+
+## make explain joins make all — 2026-12-02 23:28
+- **Decision:** `make explain` re-runs notebooks/02_drivers.ipynb, saves its charts to docs/figures/, and is part of `make all`.
+- **Alternatives considered:** Keep it separate like `make eda`; add both notebooks to `make all`.
+- **Why:** One command rebuilds everything, including the driver charts and the offer demo.
+- **Trade-offs / risks:** `make all` takes about 1 minute longer and needs Jupyter to work. The EDA notebook stays separate.
+- **Revisit if:** Not stated.
+
+## Phase 5 scope reversed: nothing cut — 2026-12-02 23:33
+- **Decision:** Build the full Phase 5, including LightGBM SHAP and the comparison of logistic vs LightGBM drivers, with no fallback cuts. Reverses the "Phase 5 scope" entry of 2026-12-02 23:28.
+- **Alternatives considered:** Keep the 23:28 scope (LightGBM SHAP as a README note, ~55 min); the plan's fallback (logistic drivers + offer demo only, ~40 min).
+- **Why:** I want as complete a view of the evaluation as possible.
+- **Trade-offs / risks:** Adds about 25 minutes (~1 h 20 min for the phase). (From discussion: 337 of 360 minutes were used through Phase 3 and Phase 4 is not yet logged, so this goes further past the 6-hour cap. SHAP uses the method already chosen: model-agnostic interventional, 200 training rows as background.)
+- **Revisit if:** Not stated.
+
+## Logistic reasons measured against the average subscriber
+- **Decision:** Each subscriber's reasons are measured against the average training subscriber: push = weight × (this person's value − the training average). A "was missing" flag is added to its own input.
+- **Alternatives considered:** Plain weight × value, as first planned.
+- **Why:** With plain weight × value, every monthly subscriber (97% of rows) gets "plan: −1.72" as their biggest reason, which says nothing about them in particular, and annual subscribers never get plan as a reason.
+- **Trade-offs / risks:** (From discussion: plan is a 0/1 switch, not rescaled like the other inputs, so plain weight × value treats it differently from every other input. Measured against the average, an annual subscriber gets +1.73 from plan and a monthly one −0.06. This equals SHAP for a straight-line model, so logistic reasons and LightGBM SHAP are in the same units.)
+- **Revisit if:** Not stated.
+
+## Logistic drivers ranked by average push
+- **Decision:** The global chart shows the weight and the average push (the average size of an input's push on a subscriber's risk score, on August rows) side by side. The ranking and the top 5 for the risk charts come from the average push.
+- **Alternatives considered:** Rank by weight only (plan first, −1.79); rank by average push only.
+- **Why:** The average push is the same measure as LightGBM's mean |SHAP|, so the comparison is like for like, and plan's large weight stays visible.
+- **Trade-offs / risks:** (From discussion: by average push the order is active days 0.46, auto-renew 0.27, plan 0.13, newsletter 0.12, 28-day trend 0.09. Plan has the largest effect per person but applies to few renewals (3–4% are annual), so the wording "plan dominates" must say "for the subscribers it applies to".)
+- **Revisit if:** Not stated.
+
+## Comparing the two models' drivers
+- **Decision:** Logistic vs LightGBM agreement is shown both input by input and by groups of related inputs (reading activity, newsletter and podcast habit, auto-renew, plan, price and promo, tenure and channel, offers, reading mix; `INPUT_GROUPS` in `explain.py`).
+- **Alternatives considered:** Input by input only; groups only.
+- **Why:** LightGBM spreads credit across look-alike inputs (articles and active days over 7/28/90 days), so input by input the models look like they disagree more than they do; the input table still shows exactly what LightGBM relies on.
+- **Trade-offs / risks:** One more table to explain. Which group each input belongs to is a judgement call. (From discussion: input by input the models share 2 of their top 5; by group 4 of 5, with reading activity then auto-renew first in both.)
+- **Revisit if:** Not stated.
+
+## Permutation importance for both models
+- **Decision:** Permutation importance runs for both the logistic regression and LightGBM, on August rows.
+- **Alternatives considered:** Logistic only.
+- **Why:** The same independent method then checks both the logistic weights and LightGBM's SHAP ranking, at a cost of a few seconds.
+- **Trade-offs / risks:** One more table.
+- **Revisit if:** Not stated.
+
+## Permutation importance by single inputs and by groups
+- **Decision:** Shuffle single inputs and also whole groups of related inputs together (`INPUT_GROUPS`).
+- **Alternatives considered:** Single inputs only, as first planned.
+- **Why:** Shuffling one look-alike input lets the model lean on the others, so single shuffles can understate the reading signal; group shuffles fix that and match the step 2 group view.
+- **Trade-offs / risks:** One more table. (From discussion: both models rank plan, reading activity and auto-renew top; shuffling plan cuts the logistic PR-AUC from 0.19 to about 0.09, because annual subscribers fill about 60% of the top 5%, while by average push plan is only third.)
+- **Revisit if:** Not stated.
+
+## Small Phase 5 implementation choices
+- **Decision:**
+  - Permutation importance repeats each shuffle 10 times with seed 42 and reports the average, smallest and largest drop in PR-AUC.
+  - Risk charts group number inputs into up to 8 equal-sized groups; the model line gives every subscriber the group's median value; rows with a missing value (the trend for short history, 691 rows) are left out of that chart.
+  - Charts keep one colour (decision "No colour validator for figures"): model in blue, actual lapse rates as black dots with likely ranges; the two models side by side in separate panels. Two-value inputs (auto-renew, plan) are shown as dots, not lines.
+  - The offer demo's likely ranges resample whole subscribers (1,000 draws, seed 42), as in Phase 4.
+  - `make explain` registers a Jupyter kernel for the project environment and runs `python -m nbconvert` with it.
+- **Alternatives considered:** Not stated.
+- **Why:** The AI made these while implementing the agreed decisions.
+- **Trade-offs / risks:** (From discussion: made by the AI without asking, logged so they are on record. The kernel step fixes a real problem: Jupyter's default "python3" kernel and `python -m jupyter nbconvert` both pointed to Anaconda's Python 3.11, not the pinned project environment. `make eda` still has this problem; it works only because Anaconda has pandas and matplotlib.)
+- **Revisit if:** Not stated.
