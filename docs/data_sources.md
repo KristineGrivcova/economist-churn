@@ -28,6 +28,22 @@ No real subscriber data is used. Calibration targets and sources are described i
   re-dating, is decided in Phase 1). Any link between topics and churn in this project is
   therefore synthetic, not observed.
 
+## Sentence embedding model (Phase 6 content comparison only)
+
+- **What:** `sentence-transformers/all-MiniLM-L6-v2`, a small sentence model that turns each
+  headline into 384 numbers. Pinned to revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`
+  (`src/churn/content.py`).
+- **Where:** https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2, downloaded once
+  by `make content` (needs internet the first time; cached afterwards).
+- **Licence:** Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0. Checked on
+  2026-12-03 against the Hugging Face model metadata.
+- **Citation:** Reimers, Nils and Gurevych, Iryna. "Sentence-BERT: Sentence Embeddings using
+  Siamese BERT-Networks." EMNLP-IJCNLP 2019: 3982–3992. https://doi.org/10.18653/v1/D19-1410
+- **How it is used:** only headlines from the News Category Dataset are embedded, on the local
+  CPU; no text or subscriber data is sent anywhere. The vectors are cached in `data/content/`
+  (never committed). Used only in the offline Phase 6 comparison, never in the recommended
+  model (see `docs/privacy_content.md`).
+
 ## Datasets considered and not used
 
 - **KKBox churn data (WSDM Cup 2018, Kaggle):** the competition rules restrict use to the

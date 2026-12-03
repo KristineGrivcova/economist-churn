@@ -45,7 +45,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | 3b | Full EDA: one chart per engagement feature (added 2026-12-03) | ~0:35 | — | 3 / 3 | ✅ **PHASE COMPLETE** (commit 56a66a9; time not yet logged) |
 | 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 9 / 9 | ✅ **PHASE COMPLETE** (commit 12b684d; time not yet logged) |
 | 5 | Drivers + confounding demo | 0:35 | 4:15 | 6 / 6 | ✅ **PHASE COMPLETE** (commit d0fd1c7; time not yet logged) |
-| 6 | Content features comparison (restored 2026-12-03) | ~1:00 | — | 0 / 6 | ⬜ NOT STARTED |
+| 6 | Content features comparison (restored 2026-12-03) | ~1:30 | — | 6 / 6 | 🟡 BUILT, NOT YET COMMITTED |
 | 7 | Clean-room reproducibility | 0:15 | 4:30 | 0 / 3 | ⬜ NOT STARTED |
 | — | Buffer | 1:00 | 5:30 | — | — |
 | W | Write-up (outside the box) | — | — | 0 / 4 | ⬜ NOT STARTED |
@@ -269,35 +269,38 @@ Added 2026-12-03: the "full" EDA option from the Phase 3 EDA scope decision (one
 
 ---
 
-## ⬜ Phase 6: Content features comparison (~1:00) · NOT STARTED
-Restored 2026-12-03 in full. It was cut before starting (decision log: *Content/LLM feature scope*). The full version follows the original `docs/plan.md` prompt and research note D17: compare the current section-share features with section shares + headline embeddings. The recommended model stays the logistic regression with section shares unless the pre-agreed rule below is met.
+## ✅ Phase 6: Content features comparison (~1:30) · BUILT, NOT YET COMMITTED
+Restored 2026-12-03 in full. It was cut before starting (decision log: *Content/LLM feature scope*). The full version follows the original `docs/plan.md` prompt and research note D17: compare the current section-share features with section shares + headline embeddings. The recommended model stays the logistic regression; under the privacy decision, embeddings can only be an offline comparison here.
 
 **Known before starting (to state in the results)**
-- The generator was built so that only reading regularity and volume carry signal, not what people read (Phase 1 decision). Embeddings are expected to add little or nothing; the comparison shows the *method*, not a real-world finding (D17).
-- The catalogue is the News Category Dataset (headlines only; descriptions and authors are dropped), not MIND. Without `data/raw/news/` the synthetic catalogue has placeholder headlines, so embeddings carry no meaning there.
+- The generator picks each read's section from the reader's preferences, then a random article within that section, so headlines carry no lapse signal beyond their section. Embeddings are expected to add nothing; the comparison shows the *method*, not a real-world finding (D17).
+- The catalogue is the News Category Dataset (209,527 HuffPost headlines, US news; descriptions and authors dropped), not MIND and not Economist content. 6.87 million reads; 209,435 articles read at least once.
 - Test has already been scored once (Phase 4). Scoring a new model on test is a second look at it.
-- CLAUDE.md allows reading behaviour in the model only at coarse section level. Headline embeddings go beyond that, so this phase needs that rule settled first.
+- The recommended logistic model has no section shares (8 fixed inputs); only LightGBM uses them.
 
-**Decisions to ask**
-- ⬜ privacy: how embeddings fit with the coarse-section rule (e.g. comparison model only, never the recommended model; privacy review written down)
-- ⬜ which rows decide the comparison: validation (Aug) or test (Oct–Nov, already seen once)
-- ⬜ which model gets the extra features: LightGBM (as in D17), the logistic regression, or both
-- ⬜ embedding model and text (all-MiniLM-L6-v2 on headlines, as in D17) and how many PCA components (D17 suggests 16)
-- ⬜ new dependency and download: pin `sentence-transformers`; what happens without the news file or without internet
-- ⬜ whether `make content` joins `make all`
+**Decisions (logged 2026-12-03)**
+- ✅ privacy: offline comparison only, in a separate clearly labelled model; never the recommended model or individual reasons; CLAUDE.md not changed (decided at task 5; the exception is in the decision log and the privacy review); the written privacy review states production use would fail the coarse-section rule, so the adoption rule can only end in "not adopted"
+- ✅ embedding: all-MiniLM-L6-v2 on headlines (384 numbers each, Apache-2.0); adds torch and sentence-transformers
+- ✅ model: LightGBM with section shares (Phase 4) vs LightGBM with shares + embeddings
+- ✅ rows: test decides, rule written down before scoring (PR-AUC gain ≥ 0.01, paired 95% range excluding zero, privacy review passes); validation reported too; second look at test disclosed
+- ✅ settings: the same 12-setting search with early stopping on August as Phase 4
+- ✅ PCA size: 16 components, fitted on training rows only
+- ✅ `make content`: separate target with its own `requirements-content.txt`, not in `make all`; results table and figure committed; Phase 7 runs it too
+- ✅ no news file: `make content` stops with a clear message
+- ✅ default (not asked): subscribers with no reads in the 90 days get missing embedding values, which LightGBM handles
 
-**Tasks (0 / 6)**
-1. ⬜ `content.py`: embed each catalogue headline once (fixed model version, seed); cache the vectors under `data/` (never committed).
-2. ⬜ `features.py`: average the embeddings of each subscriber's reads in the 90 days strictly before snapshot_date; PCA fitted on training rows only. Leakage test extended to the new columns.
-3. ⬜ `model.py` / `train.py`: fit the chosen model with section shares + embedding components, same split, settings and seed as Phase 4. The frozen Phase 4 models are not changed.
-4. ⬜ `churn-eval` comparison: paired bootstrap, shares vs shares + embeddings. Pre-agreed rule: adopt embeddings only if PR-AUC improves by ≥ 0.01 with a range that excludes zero, **and** the privacy review passes.
-5. ⬜ Privacy note: what the embeddings could reveal and why they stay out of individual reasons; no per-subscriber topic or view labels anywhere.
-6. ⬜ Notebook section or `notebooks/03_content.ipynb` + figure to `docs/figures/`; `make content` target; tests; `docs/data_sources.md` credits the embedding model and its licence.
+**Tasks (6 / 6)**
+1. ✅ `content.py`: `check_real_catalogue` (stops with a message on the placeholder catalogue), `embed_headlines` (all-MiniLM-L6-v2, pinned revision `1110a243…`, CPU, seed 42; torch imported only inside), `article_embeddings` (computed once, cached in `data/content/` with a fingerprint of the headlines + model; gitignored, kept by `make clean`). `requirements-content.txt`: torch 2.15.0, sentence-transformers 6.3.0 (original pins unchanged; `pip check` clean). `tests/test_content.py`: 4 tests, no torch needed; `make check` 112 pass. *(Result: 209,527 headlines × 384 numbers, each scaled to length 1, ~2 min on CPU; re-embedding 500 matches the cache to 1e-7; 6 empty headlines still get a vector.)*
+2. ✅ `content_features.py` (new module: `features.py` already imports `content.py`, so the code can't live there without a circular import): `reading_profiles` (average headline vector of reads in [t − 90, t), via a sparse count matrix; no reads → missing), `fit_content_pca` (training rows only, seed 42), `content_components` (`content_pc_01`–`16`, never in `FEATURE_COLUMNS`). 4 new tests, including the date window (day t and day t − 91 excluded) and per-subscriber separation; one bug caught by a test and fixed (column names assumed exactly 16 components). `make check` 116 pass. *(Result on all 100,791 rows, ~8 s: read counts equal `articles_90d` on 100% of rows, so the window matches every other feature; 99.25% of rows have reads; PCA on 38,458 training rows keeps 35% of the variation. The 7 section shares explain 62–83% of components 1–4 but only 1–17% of components 7–16, which carry the within-section topic mix: chance in this generator.)*
+3. ✅ `content_compare.py`: `add_content_features` (profiles + PCA on training rows), `content_inputs` (exactly the 34 features + 16 content columns), `fit_content_model` (the Phase 4 `fit_lightgbm`: same 12 settings, early stopping on August, seed), `content_predictions`; `python -m churn.content_compare` writes only to `artifacts/content/` (gitignored): model, tuning table, validation predictions. Test not scored yet (step 4, after the rule file). 2 new tests; `make check` 118 pass. *(Result, ~19 s: best setting 7 leaves, 200 rows per leaf, rate 0.1, 56 trees; validation PR-AUC 0.199 vs 0.196 for Phase 4 (flattering for both: used for early stopping and choice). Content columns get 7.9% of the total split gain; plan, articles 28d and auto-renew still lead. Checks: `artifacts/model/` untouched; the same procedure without content columns reproduces the frozen Phase 4 validation scores exactly, so the only difference is the 16 columns.)*
+4. ✅ `content_compare.py`: two passes as in Phase 4. Validation pass writes `docs/checks/content_rule.json` (rule + fingerprint of the content model's August scores; kept as it is on reruns); `--score-test` refits, refuses unless the fingerprint and rule match, scores test once. `paired_comparison` (churn-eval `evaluate_model` + `compare_models` vs the saved Phase 4 predictions, same rows and labels checked, whole-subscriber bootstrap), `apply_rule` (every condition must hold). Ranking metrics only: the content model has no calibrator (it can't be adopted). Result saved to `docs/checks/content_result.json`. 3 new tests; `make check` 121 pass. *(**Result: not adopted, failing all three conditions.** Test (24,871 rows): LightGBM + embeddings PR-AUC 0.186 [0.162–0.214] vs Phase 4 LightGBM 0.191 [0.167–0.220]; difference −0.0048 [−0.0101, +0.0006]; precision top 5% −0.3 pts [−1.2, +0.4]. Validation: +0.0025 [−0.0054, +0.0098]. Phase 4 test PR-AUC 0.191 matches the Phase 4 report.)*
+5. ✅ `docs/privacy_content.md`: verdict **does not pass for production use**; what the embeddings could reveal (POLITICS 17% of headlines, 27% of reads, read by 98% of subscribers; RELIGION 1.2%, read by 47%; identity categories 7.5%, read by 73%; inferring these is special category data); safeguards (separate modules and model, never in `FEATURE_COLUMNS`, no individual explanations, per-subscriber profiles never written to disk, local processing); what real use would need. CLAUDE.md **not changed** (decided: the exception is recorded in the decision log and the privacy review only).
+6. ✅ `notebooks/03_content.ipynb` (calls `add_content_features`, `explained_by_shares`, `gain_shares`, `load_comparison`; written conclusion) + `docs/figures/content_comparison.png` (paired PR-AUC difference with ranges and the +0.01 line; R² of each component from the 7 shares); `make content` (installs `requirements-content.txt`, validation pass, `--score-test` pass, notebook; not in `make all`); `docs/data_sources.md` credits all-MiniLM-L6-v2 (Apache-2.0, pinned revision, Sentence-BERT citation). 1 new test; `make check` 122 pass. *(`make content` 1 min 50 s with cached embeddings; rerun leaves the rule file and figure byte-identical.)*
 
 **Checkpoint 6 exit criteria**
-- ⬜ the comparison table with paired ranges is produced by `make content` (or `make all`)
-- ⬜ the pre-agreed rule is applied as written, whatever the result
-- ⬜ leakage test passes with the new columns; no embeddings in individual reasons
+- ✅ the comparison table with paired ranges is produced by `make content`
+- ✅ the pre-agreed rule is applied as written, whatever the result (not adopted)
+- ✅ leakage test passes with the new columns; no embeddings in individual reasons
 
 > **Phase complete:** ⬜ clock ___ · commit ___
 

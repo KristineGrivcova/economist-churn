@@ -1,0 +1,4 @@
+# Extra packages for the Phase 6 content comparison only (`make content`), on top of
+# requirements.txt. Not needed for `make all`. Exact versions (tested on Python 3.14.4).
+torch==2.15.0
+sentence-transformers==6.3.0

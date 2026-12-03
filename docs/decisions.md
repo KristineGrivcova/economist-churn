@@ -604,3 +604,78 @@ Entries are added with `/log-decision`. Newest at the bottom.
 - **Why:** Every point on every chart is trustworthy; matches the Phase 4 rule that segments with fewer than 30 lapses are unreliable.
 - **Trade-offs / risks:** The extreme ends get folded in (newsletter opens in 7 days becomes "4–7"; sections read becomes "0–1"). (From discussion: without merging, "7 newsletter opens in 7 days" had 9 rows and 0 lapses, which would show 0% lapse with a range of 0–0%; a 200-row cut would leave groups with only about 8–27 lapses. After merging, every group has at least 1,104 rows and each feature has 5–8 groups.)
 - **Revisit if:** Not stated.
+
+## Phase 6 privacy: offline comparison only
+- **Decision:** Headline embeddings are used only in a separate, clearly labelled offline comparison model: never in the recommended model, never in individual reasons, never saved per subscriber outside `data/`. CLAUDE.md gets one line allowing this. The written privacy review states that production use would fail the coarse-section rule.
+- **Alternatives considered:** Comparison with politics, religion and identity headlines left out before averaging; don't build it (keep the README note).
+- **Why:** Shows the method honestly without breaking the privacy rule.
+- **Trade-offs / risks:** The adoption rule can only end in "not adopted" here, whatever the numbers say. (From discussion: CLAUDE.md allows reading behaviour in the model only at coarse section level; an average of headline vectors is a fine-grained reading profile that could encode political leaning, and the catalogue has a POLITICS category.)
+- **Revisit if:** Not stated.
+
+## Phase 6 embedding: all-MiniLM-L6-v2
+- **Decision:** Embed each catalogue headline once with all-MiniLM-L6-v2 (384 numbers per headline, Apache-2.0), adding sentence-transformers and torch.
+- **Alternatives considered:** TF-IDF word counts compressed with SVD (scikit-learn only); shares of the 42 News Category categories (D17 option B).
+- **Why:** The agreed D17 plan and original Phase 6 prompt; captures meaning beyond keywords.
+- **Trade-offs / risks:** Several hundred MB of new packages, a one-time model download that needs internet, and a few minutes of computing on the first run (then cached). (From discussion: the 42 categories include POLITICS and RELIGION, so that profile would name sensitive topics outright.)
+- **Revisit if:** Not stated.
+
+## Phase 6 model: LightGBM
+- **Decision:** Compare LightGBM with section shares (the Phase 4 model) against LightGBM with section shares + embeddings.
+- **Alternatives considered:** Both LightGBM and logistic; logistic only.
+- **Why:** Tests exactly the agreed question: do embeddings add to section shares?
+- **Trade-offs / risks:** Says nothing about the recommended logistic model. (From discussion: the logistic model has 8 fixed inputs and no section shares, so it would answer a different question.)
+- **Revisit if:** Not stated.
+
+## Phase 6 rows: test decides, rule fixed before scoring
+- **Decision:** Test (Oct–Nov) decides the comparison. The adoption rule is written down before any scoring: adopt embeddings only if the PR-AUC gain is ≥ 0.01 with a paired 95% range excluding zero, and the privacy review passes. Validation is reported too.
+- **Alternatives considered:** Validation (Aug) decides and test stays untouched.
+- **Why:** The most honest estimate of real performance; as in Phase 4, the decision rule is fixed in advance and nothing is tuned on test.
+- **Trade-offs / risks:** A second look at test, to be disclosed. (From discussion: August is used by both models for early stopping and choosing settings, so it flatters both.)
+- **Revisit if:** Not stated.
+
+## Phase 6 settings: same 12-option search
+- **Decision:** The embeddings model goes through the same 12 LightGBM settings and the same early stopping on August as the Phase 4 LightGBM.
+- **Alternatives considered:** Reuse the settings Phase 4 picked (7 leaves, 50 rows per leaf, learning rate 0.05) with early stopping only.
+- **Why:** Both models get exactly the same chance to fit well, so the comparison is fair.
+- **Trade-offs / risks:** About 10 seconds more; the two models may end up with different settings. (From discussion: settings picked without embeddings could make the embeddings look worse than they are.)
+- **Revisit if:** Not stated.
+
+## Phase 6 PCA size: 16
+- **Decision:** Each subscriber's averaged headline embedding is compressed to 16 PCA components, fitted on training rows only.
+- **Alternatives considered:** 8; 32.
+- **Why:** As in D17: enough to capture the main topic differences without swamping the 34 existing features.
+- **Trade-offs / risks:** Some finer detail is lost. (From discussion: 8 may mostly re-encode the 7 section shares; 32 gives more room to overfit and a finer, more privacy-sensitive profile.)
+- **Revisit if:** Not stated.
+
+## make content stays separate
+- **Decision:** `make content` is its own target with a separate `requirements-content.txt` (torch, sentence-transformers), not part of `make all`. Its results table and figure are committed, and Phase 7 runs it too.
+- **Alternatives considered:** Join `make all`.
+- **Why:** `make all` stays light and works offline for reviewers.
+- **Trade-offs / risks:** One extra command to reproduce the content result.
+- **Revisit if:** Not stated.
+
+## make content without the news file: stop
+- **Decision:** `make content` checks for the real News Category file and stops with a clear message if it is missing.
+- **Alternatives considered:** Run on the placeholder headlines with a warning.
+- **Why:** No misleading result.
+- **Trade-offs / risks:** The comparison can't be reproduced without downloading the file from Kaggle. (From discussion: placeholder headlines such as "Synthetic sport story 12" give meaningless embeddings, and a result table from them could be mistaken for a real one.)
+- **Revisit if:** Not stated.
+
+## CLAUDE.md not changed for Phase 6
+- **Decision:** CLAUDE.md stays as it is. The offline-comparison exception for headline embeddings is recorded only in the decision log and `docs/privacy_content.md`. Partly reverses "Phase 6 privacy", which planned one CLAUDE.md line.
+- **Alternatives considered:** Add the exception under the privacy rule as drafted (embeddings only in the separate Phase 6 offline comparison model on synthetic data, never in the recommended model, never in individual reasons, never saved per subscriber); a shorter one-line pointer to `docs/privacy_content.md`.
+- **Why:** Rely on the decision log and the privacy review; the project rules file stays as it is.
+- **Trade-offs / risks:** CLAUDE.md still says reading behaviour enters the model only at coarse section level, while Phase 6 uses headline embeddings in a separate comparison model; the exception and its limits are only in the decision log and the privacy review.
+- **Revisit if:** Not stated.
+
+## Small Phase 6 implementation choices
+- **Decision:**
+  - Reading profiles and the content model live in new modules `content_features.py` and `content_compare.py`, because `features.py` already imports `content.py` (putting them there would make the two import each other).
+  - Headline embeddings are cached in `data/content/` (gitignored, kept by `make clean`) with a fingerprint of the headlines and the pinned model revision; the cache is reused only if the fingerprint matches.
+  - The content model has no calibrator, so the comparison reports ranking metrics only (PR-AUC, precision, recall and lift at top k); it cannot be adopted anyway.
+  - Two passes as in Phase 4: the validation pass writes the rule and a fingerprint of the content model's August scores to `docs/checks/content_rule.json` (left as it is on reruns, so its timestamp shows when the rule was first fixed); `--score-test` refuses unless both match. The result goes to `docs/checks/content_result.json`.
+  - The Phase 4 LightGBM is compared through its saved predictions, after checking that the same procedure without content columns reproduces its validation scores exactly.
+- **Alternatives considered:** Not stated.
+- **Why:** The AI made these while implementing the agreed decisions.
+- **Trade-offs / risks:** (From discussion: made by the AI without asking, logged so they are on record.)
+- **Revisit if:** Not stated.

@@ -1,0 +1,13 @@
+{
+  "rule": {
+    "comparison": "lightgbm_content - lightgbm",
+    "metric": "pr_auc",
+    "min_gain": 0.01,
+    "range": "paired 95% bootstrap range (1,000 draws, seed 42, whole subscribers) must exclude zero",
+    "decided_on": "test (Oct-Nov 2025); validation (Aug) reported too",
+    "privacy_review_passes": false,
+    "privacy_reason": "Offline comparison only (decision log: 'Phase 6 privacy'): headline embeddings are a finer reading profile than coarse sections, so production use would fail the CLAUDE.md coarse-section rule."
+  },
+  "validation_fingerprint": "0029f5a4de2b948f310dfe5c85c1a4d2e6220542925ba6c6a3cb9356be11d6b6",
+  "written_at": "2026-12-03T11:17:36"
+}

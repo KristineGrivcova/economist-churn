@@ -16,7 +16,7 @@ SETUP_STAMP = $(VENV)/.installed
 endif
 PY = PYTHONPATH=src $(PYTHON)
 
-.PHONY: all setup data snapshots eda features train evaluate explain test check review clean
+.PHONY: all setup data snapshots eda features train evaluate explain content test check review clean
 
 all: setup data snapshots eda train evaluate explain
 
@@ -71,6 +71,19 @@ evaluate: setup
 explain: setup
 	$(REGISTER_KERNEL)
 	$(RUN_NOTEBOOK) notebooks/02_drivers.ipynb
+
+# Phase 6 content comparison: an offline comparison, NOT part of `make all` (decision log:
+# "make content stays separate"). Needs the extra packages in requirements-content.txt
+# (torch, sentence-transformers; first run downloads the model) and the News Category file
+# in data/raw/news/ (stops with a message otherwise). Two passes, as in `make train`: the
+# validation pass writes the adoption rule to docs/checks/content_rule.json, then test is
+# scored once. Writes artifacts/content/, docs/checks/content_result.json and a figure.
+content: setup
+	$(PYTHON) -m pip install -q -r requirements-content.txt
+	$(PY) -m churn.content_compare
+	$(PY) -m churn.content_compare --score-test
+	$(REGISTER_KERNEL)
+	$(RUN_NOTEBOOK) notebooks/03_content.ipynb
 
 test: setup
 	$(PY) -m pytest -q
