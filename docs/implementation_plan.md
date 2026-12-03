@@ -42,7 +42,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | 1 | Synthetic dataset + content layer | 0:50 | 0:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:07) |
 | 2 | Snapshots, labels, features, leakage test | 1:00 | 1:50 | 12 / 12 | ✅ **PHASE COMPLETE** (took 2:30) |
 | 3 | EDA + engaged-subscriber definition | 0:35 | 2:25 | 3 / 3 | ✅ **PHASE COMPLETE** (took 1:00) |
-| 3b | Full EDA: one chart per engagement feature (added 2026-12-03) | ~0:35 | — | 3 / 3 | 🟡 BUILT, NOT YET COMMITTED |
+| 3b | Full EDA: one chart per engagement feature (added 2026-12-03) | ~0:35 | — | 3 / 3 | ✅ **PHASE COMPLETE** (commit 56a66a9; time not yet logged) |
 | 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 9 / 9 | ✅ **PHASE COMPLETE** (commit 12b684d; time not yet logged) |
 | 5 | Drivers + confounding demo | 0:35 | 4:15 | 6 / 6 | ✅ **PHASE COMPLETE** (commit d0fd1c7; time not yet logged) |
 | 6 | Content features comparison (restored 2026-12-03) | ~1:00 | — | 0 / 6 | ⬜ NOT STARTED |
@@ -173,7 +173,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 
 ---
 
-## ✅ Phase 3b: Full EDA (~0:35) · BUILT, NOT YET COMMITTED
+## ✅ Phase 3b: Full EDA (~0:35) · PHASE COMPLETE
 Added 2026-12-03: the "full" EDA option from the Phase 3 EDA scope decision (one chart per engagement feature), replacing the compact scope chosen then.
 
 **Decisions (logged 2026-12-03)**
@@ -196,7 +196,7 @@ Added 2026-12-03: the "full" EDA option from the Phase 3 EDA scope decision (one
 - ✅ wording describes associations only
 - ✅ `make eda` runs in the project environment
 
-> **Phase complete:** ⬜ clock ___ · commit ___
+> **Phase complete:** ✅ clock ___ (time not yet logged) · commit `56a66a9`
 
 ---
 
