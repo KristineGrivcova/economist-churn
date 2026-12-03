@@ -46,7 +46,7 @@ fill in the "Phase complete" line (clock time and commit), and update the overvi
 | 4 | Split, baselines, LightGBM, calibration, evaluation | 1:15 | 3:40 | 9 / 9 | ✅ **PHASE COMPLETE** (commit 12b684d; time not yet logged) |
 | 5 | Drivers + confounding demo | 0:35 | 4:15 | 6 / 6 | ✅ **PHASE COMPLETE** (commit d0fd1c7; time not yet logged) |
 | 6 | Content features comparison (restored 2026-12-03) | ~1:30 | — | 6 / 6 | ✅ **PHASE COMPLETE** (commit fcf735d; time not yet logged) |
-| 6b | Restructure: OOP models, data loader, training pipeline (added 2026-12-03) | ~3:30 | — | 7 / 7 | 🟡 BUILT, NOT YET COMMITTED |
+| 6b | Restructure: OOP models, data loader, training pipeline (added 2026-12-03) | ~3:30 | — | 7 / 7 | ✅ **PHASE COMPLETE** (commit c7a62b1; time not yet logged) |
 | 7 | Clean-room reproducibility | 0:15 | 4:30 | 0 / 3 | ⬜ NOT STARTED |
 | — | Buffer | 1:00 | 5:30 | — | — |
 | W | Write-up (outside the box) | — | — | 0 / 4 | ⬜ NOT STARTED |
@@ -307,7 +307,7 @@ Restored 2026-12-03 in full. It was cut before starting (decision log: *Content/
 
 ---
 
-## ✅ Phase 6b: Restructure to production patterns (~3:30) · BUILT, NOT YET COMMITTED
+## ✅ Phase 6b: Restructure to production patterns (~3:30) · PHASE COMPLETE
 Added 2026-12-03 at Kristine's request, before Phase 7: object-oriented model definitions with an extendable base class and reusable methods, a data loader class that defines the split and runs feature engineering and checks, and the training loop as a defined pipeline. **A pure refactor: no analysis change.**
 
 **Agreed structure (discussed 2026-12-03)**
@@ -345,7 +345,7 @@ Added 2026-12-03 at Kristine's request, before Phase 7: object-oriented model de
 6. ✅ Analysis and wrap-up. `eda.py`, `explain.py` → `analysis/` (`git mv`); explain functions take model objects (`logistic_contributions(model, …)`, `lightgbm_contributions(model, …)`); `load_logistic`, `load_lightgbm`, `load_calibrator`, `logistic_probability`, `lightgbm_risk` replaced by `ChurnModel.load`, `.score`, `.predict_proba`. Notebooks 01–03 rewired (02 loads data via `ChurnDataLoader` and models via `.load()`). Module paths updated in `data_sources.md`, `data_dictionary.md`, `privacy_content.md`, the churn-eval skill. `docs/architecture.md` (data flow, folders, adding a model, where each rule is enforced, production gaps incl. the logging note). `make check` 149 pass. *(Final acceptance: `make clean && make all && make content` 6 min 46 s; fingerprint `b5612a2ea02b…`; the whole `artifacts/` folder byte-identical to task 1; no committed figure or check changed; all three notebooks' outputs identical; recommendation still logistic; content rule check passed.)* Leakage reviewer: PASS with concerns, no blockers (`docs/reviews/leakage_review_20261203_phase6b.md`); fixes in task 7.
 7. ✅ Leakage-review fixes (decided 2026-12-03: all should-fix + notes). S1 `FeatureSet` refuses keys, label, term dates, audit columns and `latent_` names. S2 feature steps `fit(train_rows)` / `transform(table)`; the loader checks the gaps and fits on training rows only (`ContentFeatures` rewritten; notebook 03 through the loader). S3 the freeze records split dates, gap, seed and each model's feature set; `score-test` checks them and the committed `docs/checks/frozen_validation.json`; `validate` won't freeze a model that differs from the committed freeze without `--force-refreeze`; the content rule file likewise, and the content comparison checks the Phase 4 predictions against the committed freeze. S4 models saved only after the check. S5 `min_gap_days` removed from `PipelineConfig`; `TimeSplit` refuses under 60 days and copies its dates; gap and seed in `model_info.json`. N2 validation chart folder now a config setting. N3 `get_xy` removed; leakage tests check every feature set and `DataSplit.inputs`. N4 LightGBM levels matched by name. Architecture doc reworded to match the code. 13 new tests; `make check` 162 pass. *(Acceptance: `make clean && make all && make content` 6 min 52 s; fingerprint `b5612a2ea02b…`; only `model_info.json` and the local `frozen_validation.json` differ, by the new `settings` / `min_gap_days` / `seed` fields; every other artifact, all committed figures and checks, and all three notebooks' outputs byte-identical.)*
 
-> **Phase complete:** ⬜ clock ___ · commit ___
+> **Phase complete:** ✅ clock ___ (time not yet logged) · commit `c7a62b1`
 
 ---
 
