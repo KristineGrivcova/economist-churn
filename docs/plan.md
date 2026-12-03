@@ -153,7 +153,9 @@ interventional TreeSHAP with a training background sample, and check whether the
 agree on the top drivers. Cross-check global importance with permutation importance (ask me
 whether on validation or test rows). Show how lapse risk changes with each of the top 5 drivers,
 and the top reasons for 3 example subscribers (high, medium, low risk), with no audit columns
-(country, age_band) shown. Confounding demo: join the ground-truth offer for each row's current
+(country, age_band) shown. Section shares may appear only in global, aggregate summaries as
+coarse engagement signals; never show them as an individual subscriber's reasons and never
+interpret them as views. Confounding demo: join the ground-truth offer for each row's current
 renewal (data/processed/ground_truth/renewals.parquet, read only here, never as a feature) and
 compare three estimates of the offer's effect on lapse: naive (offered vs not offered), adjusted
 within deciles of the model's risk score, and the planted truth (about 20% relative reduction).
